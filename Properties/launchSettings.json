@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "VersionControlNotifyApp (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "VersionControlNotifyApp (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
