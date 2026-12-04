@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using H.NotifyIcon;
 using H.NotifyIcon.Core;
 using Microsoft.Windows.AppNotifications;
@@ -11,6 +12,8 @@ public class NotificationService
     private bool _isAppNotificationRegistered;
     private TaskbarIcon? _trayIcon;
 
+    public event EventHandler? NotificationClicked;
+
     public void Initialize(TaskbarIcon? trayIcon = null)
     {
         _trayIcon = trayIcon;
@@ -20,6 +23,7 @@ public class NotificationService
             if (AppNotificationManager.IsSupported())
             {
                 AppNotificationManager.Default.Register();
+                AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
                 _isAppNotificationRegistered = true;
             }
         }
@@ -51,12 +55,17 @@ public class NotificationService
         {
             try
             {
-                var notification = new AppNotificationBuilder()
+                var builder = new AppNotificationBuilder()
                     .AddText(title)
-                    .AddText(message)
-                    .BuildNotification();
+                    .AddText(message);
 
-                AppNotificationManager.Default.Show(notification);
+                string? iconPath = ResolveNotificationIconPath();
+                if (iconPath is not null)
+                {
+                    builder.SetAppLogoOverride(new Uri(iconPath), AppNotificationImageCrop.Default);
+                }
+
+                AppNotificationManager.Default.Show(builder.BuildNotification());
                 return;
             }
             catch (Exception ex)
@@ -68,12 +77,40 @@ public class NotificationService
         // Fallback to H.NotifyIcon balloon/toast notification
         try
         {
-            _trayIcon?.ShowNotification(title, message, NotificationIcon.Info);
+            if (_trayIcon is not null)
+            {
+                nint iconHandle = _trayIcon.Icon?.Handle ?? nint.Zero;
+                if (iconHandle != nint.Zero)
+                {
+                    _trayIcon.ShowNotification(title, message, customIconHandle: iconHandle);
+                }
+                else
+                {
+                    _trayIcon.ShowNotification(title, message, NotificationIcon.Info);
+                }
+            }
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"TrayIcon.ShowNotification failed: {ex.Message}");
         }
+    }
+
+    private void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
+    {
+        NotificationClicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static string? ResolveNotificationIconPath()
+    {
+        string pngPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square150x150Logo.scale-200.png");
+        if (File.Exists(pngPath))
+        {
+            return pngPath;
+        }
+
+        string icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        return File.Exists(icoPath) ? icoPath : null;
     }
 
     public void Unregister()
@@ -82,6 +119,7 @@ public class NotificationService
         {
             try
             {
+                AppNotificationManager.Default.NotificationInvoked -= OnNotificationInvoked;
                 AppNotificationManager.Default.Unregister();
             }
             catch

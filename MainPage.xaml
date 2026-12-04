@@ -161,6 +161,12 @@
                                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                     <Button
                                         Tag="{x:Bind Id}"
+                                        Click="RepositoryHistoryButton_Click"
+                                        ToolTipService.ToolTip="履歴を表示">
+                                        <FontIcon Glyph="&#xE81C;" FontSize="14" />
+                                    </Button>
+                                    <Button
+                                        Tag="{x:Bind Id}"
                                         Click="EditRepositoryButton_Click"
                                         ToolTipService.ToolTip="編集">
                                         <FontIcon Glyph="&#xE70F;" FontSize="14" />

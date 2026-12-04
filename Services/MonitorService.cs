@@ -113,15 +113,18 @@ public class MonitorService : IDisposable
                     repo.LastCheckedAt = DateTime.Now;
                     repo.LastError = null;
 
+                    bool isNewRevision = false;
                     if (string.IsNullOrEmpty(repo.LastCheckedRevision))
                     {
                         repo.LastCheckedRevision = result.LatestRevision;
                         settingsModified = true;
+                        isNewRevision = true;
                     }
                     else if (!string.Equals(repo.LastCheckedRevision, result.LatestRevision, StringComparison.Ordinal))
                     {
                         repo.LastCheckedRevision = result.LatestRevision;
                         settingsModified = true;
+                        isNewRevision = true;
 
                         _notificationService.ShowRepositoryUpdated(
                             string.IsNullOrWhiteSpace(repo.Name) ? repo.Url : repo.Name,
@@ -133,6 +136,20 @@ public class MonitorService : IDisposable
                         // Still update LastCheckedAt in persisted settings
                         settingsModified = true;
                     }
+
+                    // Record history entry
+                    var historyEntry = new RepositoryHistoryEntry
+                    {
+                        RepositoryId = repo.Id,
+                        RepositoryName = string.IsNullOrWhiteSpace(repo.Name) ? repo.Url : repo.Name,
+                        RepositoryUrl = repo.Url,
+                        RepositoryType = repo.Type,
+                        Revision = result.LatestRevision,
+                        DetailMessage = result.DetailMessage,
+                        IsNewRevision = isNewRevision,
+                        CheckedAt = DateTime.Now
+                    };
+                    _configService.History.AddEntry(historyEntry);
                 }
                 catch (OperationCanceledException)
                 {
@@ -143,6 +160,21 @@ public class MonitorService : IDisposable
                     repo.LastCheckedAt = DateTime.Now;
                     repo.LastError = ex.Message;
                     System.Diagnostics.Debug.WriteLine($"Error checking {repo.Name} ({repo.Url}): {ex.Message}");
+
+                    // Record error in history
+                    var historyEntry = new RepositoryHistoryEntry
+                    {
+                        RepositoryId = repo.Id,
+                        RepositoryName = string.IsNullOrWhiteSpace(repo.Name) ? repo.Url : repo.Name,
+                        RepositoryUrl = repo.Url,
+                        RepositoryType = repo.Type,
+                        Revision = string.Empty,
+                        DetailMessage = null,
+                        IsNewRevision = false,
+                        ErrorMessage = ex.Message,
+                        CheckedAt = DateTime.Now
+                    };
+                    _configService.History.AddEntry(historyEntry);
                 }
             }
 
@@ -161,6 +193,9 @@ public class MonitorService : IDisposable
                     _configService.SettingsChanged += OnSettingsChanged;
                 }
             }
+
+            // Save history
+            _configService.SaveHistory();
         }
         finally
         {

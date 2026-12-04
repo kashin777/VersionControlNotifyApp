@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Windows.Input;
 using H.NotifyIcon;
 using Microsoft.UI.Xaml;
@@ -14,6 +15,10 @@ public partial class App : Application
     private MainWindow? _window;
     private TaskbarIcon? _trayIcon;
     private bool _isExiting;
+    private Mutex? _singleInstanceMutex;
+    private const string MutexName = "Global\\VersionControlNotifyApp_SingleInstance";
+
+    public MainWindow? MainWindow => _window;
 
     [ModuleInitializer]
     internal static void InitializeAppRuntimeBaseDirectory()
@@ -40,9 +45,39 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // Check for single instance
+        bool createdNew;
+        _singleInstanceMutex = new Mutex(true, MutexName, out createdNew);
+        
+        if (!createdNew)
+        {
+            // Another instance is already running - activate the existing window and exit
+            System.Diagnostics.Debug.WriteLine("Another instance is already running. Activating existing window.");
+            ActivateExistingInstance();
+            Exit();
+            return;
+        }
+
         InitializeTrayIcon();
         NotificationService.Initialize(_trayIcon);
+        NotificationService.NotificationClicked += OnNotificationClicked;
         MonitorService.Start();
+    }
+
+    private void ActivateExistingInstance()
+    {
+        // The existing instance will handle activation via its tray icon or window
+        // We just need to signal it somehow. For now, we'll rely on the user
+        // clicking the tray icon or the existing window being visible.
+    }
+
+    private void OnNotificationClicked(object? sender, EventArgs e)
+    {
+        ShowSettingsWindow();
+        if (_window is MainWindow window)
+        {
+            window.MainFrame.Navigate(typeof(HistoryPage));
+        }
     }
 
     private void InitializeTrayIcon()
@@ -116,6 +151,8 @@ public partial class App : Application
         NotificationService.Unregister();
         _trayIcon?.Dispose();
         _window?.Close();
+        _singleInstanceMutex?.ReleaseMutex();
+        _singleInstanceMutex?.Dispose();
         Exit();
     }
 

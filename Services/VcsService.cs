@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using LibGit2Sharp;
+using LibGit2Sharp.Handlers;
 using SharpSvn;
 using VersionControlNotifyApp.Models;
 
@@ -14,6 +17,11 @@ public record VcsCheckResult(string LatestRevision, string? DetailMessage = null
 
 public class VcsService
 {
+    private static readonly string GitCacheRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "VersionControlNotifyApp",
+        "GitCache");
+
     public Task<VcsCheckResult> GetLatestRevisionAsync(RepositoryConfig config, CancellationToken cancellationToken = default)
     {
         return Task.Run(() =>
@@ -29,6 +37,38 @@ public class VcsService
         }, cancellationToken);
     }
 
+    public Task<List<VcsLogEntry>> GetCommitLogsAsync(
+        RepositoryConfig config,
+        int maxCount = 20,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return config.Type switch
+            {
+                RepositoryType.Git => GetGitCommitLogs(config, maxCount, cancellationToken),
+                RepositoryType.Svn => GetSvnCommitLogs(config, maxCount),
+                _ => throw new NotSupportedException($"Unsupported repository type: {config.Type}")
+            };
+        }, cancellationToken);
+    }
+
+    private static CredentialsHandler? CreateGitCredentialsHandler(RepositoryConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(config.Username))
+        {
+            return null;
+        }
+
+        return (_url, _usernameFromUrl, _types) => new UsernamePasswordCredentials
+        {
+            Username = config.Username,
+            Password = config.Password ?? string.Empty
+        };
+    }
+
     private static VcsCheckResult GetGitLatestRevision(RepositoryConfig config)
     {
         if (string.IsNullOrWhiteSpace(config.Url))
@@ -36,21 +76,10 @@ public class VcsService
             throw new ArgumentException("Repository URL is empty.");
         }
 
-        IEnumerable<Reference> references;
-        if (!string.IsNullOrWhiteSpace(config.Username))
-        {
-            references = Repository.ListRemoteReferences(
-                config.Url,
-                (_url, _usernameFromUrl, _types) => new UsernamePasswordCredentials
-                {
-                    Username = config.Username,
-                    Password = config.Password ?? string.Empty
-                });
-        }
-        else
-        {
-            references = Repository.ListRemoteReferences(config.Url);
-        }
+        var credentialsHandler = CreateGitCredentialsHandler(config);
+        IEnumerable<Reference> references = credentialsHandler is not null
+            ? Repository.ListRemoteReferences(config.Url, credentialsHandler)
+            : Repository.ListRemoteReferences(config.Url);
 
         var refList = references.ToList();
         var headRef = refList.FirstOrDefault(r => string.Equals(r.CanonicalName, "HEAD", StringComparison.OrdinalIgnoreCase));
@@ -68,14 +97,115 @@ public class VcsService
         return new VcsCheckResult(revision, $"Commit: {shortHash}");
     }
 
-    private static VcsCheckResult GetSvnLatestRevision(RepositoryConfig config)
+    private static List<VcsLogEntry> GetGitCommitLogs(
+        RepositoryConfig config,
+        int maxCount,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(config.Url))
         {
             throw new ArgumentException("Repository URL is empty.");
         }
 
-        using var client = new SvnClient();
+        Directory.CreateDirectory(GitCacheRoot);
+        string repoCachePath = Path.Combine(GitCacheRoot, config.Id);
+        var credentialsHandler = CreateGitCredentialsHandler(config);
+
+        if (!Repository.IsValid(repoCachePath))
+        {
+            if (Directory.Exists(repoCachePath))
+            {
+                Directory.Delete(repoCachePath, recursive: true);
+            }
+
+            var cloneOptions = new CloneOptions
+            {
+                IsBare = true
+            };
+            if (credentialsHandler is not null)
+            {
+                cloneOptions.FetchOptions.CredentialsProvider = credentialsHandler;
+            }
+
+            Repository.Clone(config.Url, repoCachePath, cloneOptions);
+        }
+        else
+        {
+            using var repoForFetch = new Repository(repoCachePath);
+            var remote = repoForFetch.Network.Remotes["origin"];
+            if (remote is not null)
+            {
+                // Update URL in case it changed
+                if (!string.Equals(remote.Url, config.Url, StringComparison.Ordinal))
+                {
+                    repoForFetch.Network.Remotes.Update("origin", r => r.Url = config.Url);
+                }
+
+                var fetchOptions = new FetchOptions();
+                if (credentialsHandler is not null)
+                {
+                    fetchOptions.CredentialsProvider = credentialsHandler;
+                }
+
+                var fetchRefSpecs = new[] { "+refs/heads/*:refs/heads/*" };
+                Commands.Fetch(repoForFetch, remote.Name, fetchRefSpecs, fetchOptions, null);
+            }
+        }
+
+        using var repo = new Repository(repoCachePath);
+        string repoDisplayName = string.IsNullOrWhiteSpace(config.Name) ? config.Url : config.Name;
+
+        // Resolve target branch commits: HEAD, or main/master/first branch
+        IEnumerable<Commit>? commits = null;
+        if (repo.Head?.Tip is not null)
+        {
+            commits = repo.Commits.QueryBy(new CommitFilter
+            {
+                IncludeReachableFrom = repo.Head,
+                SortBy = CommitSortStrategies.Time
+            });
+        }
+        else
+        {
+            var branch = repo.Branches.FirstOrDefault(b => b.Tip is not null);
+            if (branch is not null)
+            {
+                commits = repo.Commits.QueryBy(new CommitFilter
+                {
+                    IncludeReachableFrom = branch,
+                    SortBy = CommitSortStrategies.Time
+                });
+            }
+        }
+
+        if (commits is null)
+        {
+            return new List<VcsLogEntry>();
+        }
+
+        var logs = new List<VcsLogEntry>();
+        foreach (var commit in commits.Take(maxCount))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            logs.Add(new VcsLogEntry
+            {
+                RepositoryId = config.Id,
+                RepositoryName = repoDisplayName,
+                RepositoryType = RepositoryType.Git,
+                Revision = commit.Sha,
+                ShortRevision = commit.Sha.Length > 7 ? commit.Sha[..7] : commit.Sha,
+                Author = commit.Author.Name,
+                Date = commit.Author.When,
+                Message = commit.Message.TrimEnd()
+            });
+        }
+
+        return logs;
+    }
+
+    private static SvnClient CreateSvnClient(RepositoryConfig config)
+    {
+        var client = new SvnClient();
 
         if (!string.IsNullOrWhiteSpace(config.Username))
         {
@@ -85,6 +215,17 @@ public class VcsService
                 config.Password ?? string.Empty);
         }
 
+        return client;
+    }
+
+    private static VcsCheckResult GetSvnLatestRevision(RepositoryConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(config.Url))
+        {
+            throw new ArgumentException("Repository URL is empty.");
+        }
+
+        using var client = CreateSvnClient(config);
         var target = SvnTarget.FromString(config.Url);
         client.GetInfo(target, out SvnInfoEventArgs info);
 
@@ -94,5 +235,49 @@ public class VcsService
             : $"r{latestRev}";
 
         return new VcsCheckResult(latestRev.ToString(), detail);
+    }
+
+    private static List<VcsLogEntry> GetSvnCommitLogs(RepositoryConfig config, int maxCount)
+    {
+        if (string.IsNullOrWhiteSpace(config.Url))
+        {
+            throw new ArgumentException("Repository URL is empty.");
+        }
+
+        using var client = CreateSvnClient(config);
+        var args = new SvnLogArgs
+        {
+            Limit = maxCount
+        };
+
+        Collection<SvnLogEventArgs> logItems;
+        if (Uri.TryCreate(config.Url, UriKind.Absolute, out var targetUri))
+        {
+            client.GetLog(targetUri, args, out logItems);
+        }
+        else
+        {
+            client.GetLog(config.Url, args, out logItems);
+        }
+
+        string repoDisplayName = string.IsNullOrWhiteSpace(config.Name) ? config.Url : config.Name;
+        var logs = new List<VcsLogEntry>(logItems.Count);
+
+        foreach (var item in logItems)
+        {
+            logs.Add(new VcsLogEntry
+            {
+                RepositoryId = config.Id,
+                RepositoryName = repoDisplayName,
+                RepositoryType = RepositoryType.Svn,
+                Revision = item.Revision.ToString(),
+                ShortRevision = $"r{item.Revision}",
+                Author = item.Author ?? string.Empty,
+                Date = new DateTimeOffset(item.Time.ToLocalTime()),
+                Message = (item.LogMessage ?? string.Empty).TrimEnd()
+            });
+        }
+
+        return logs;
     }
 }

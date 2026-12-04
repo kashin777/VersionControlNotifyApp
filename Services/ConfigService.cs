@@ -9,6 +9,7 @@ namespace VersionControlNotifyApp.Services;
 public class ConfigService
 {
     private static readonly string SettingsFilePath = Path.Combine(AppContext.BaseDirectory, "usersettings.json");
+    private static readonly string HistoryFilePath = Path.Combine(AppContext.BaseDirectory, "history.json");
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -17,6 +18,7 @@ public class ConfigService
 
     private readonly object _lock = new();
     private UserSettings _settings;
+    private RepositoryHistory _history;
 
     public UserSettings Settings
     {
@@ -29,11 +31,24 @@ public class ConfigService
         }
     }
 
+    public RepositoryHistory History
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _history;
+            }
+        }
+    }
+
     public event EventHandler? SettingsChanged;
+    public event EventHandler? HistoryChanged;
 
     public ConfigService()
     {
         _settings = LoadSettings();
+        _history = LoadHistory();
     }
 
     public UserSettings LoadSettings()
@@ -58,6 +73,28 @@ public class ConfigService
         }
     }
 
+    public RepositoryHistory LoadHistory()
+    {
+        lock (_lock)
+        {
+            if (!File.Exists(HistoryFilePath))
+            {
+                return new RepositoryHistory();
+            }
+
+            try
+            {
+                string json = File.ReadAllText(HistoryFilePath);
+                return JsonSerializer.Deserialize<RepositoryHistory>(json, JsonOptions) ?? new RepositoryHistory();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to load history: {ex.Message}");
+                return new RepositoryHistory();
+            }
+        }
+    }
+
     public void SaveSettings()
     {
         lock (_lock)
@@ -76,12 +113,32 @@ public class ConfigService
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public void SaveHistory()
+    {
+        lock (_lock)
+        {
+            try
+            {
+                string json = JsonSerializer.Serialize(_history, JsonOptions);
+                File.WriteAllText(HistoryFilePath, json);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to save history: {ex.Message}");
+            }
+        }
+
+        HistoryChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public void Reload()
     {
         lock (_lock)
         {
             _settings = LoadSettings();
+            _history = LoadHistory();
         }
         SettingsChanged?.Invoke(this, EventArgs.Empty);
+        HistoryChanged?.Invoke(this, EventArgs.Empty);
     }
 }

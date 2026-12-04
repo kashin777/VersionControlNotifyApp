@@ -136,6 +136,22 @@ public sealed partial class MainPage : Page
         await App.Current.MonitorService.CheckAllNowAsync();
     }
 
+    private void RepositoryHistoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string repositoryId)
+        {
+            NavigateToHistoryPage(repositoryId);
+        }
+    }
+
+    private void NavigateToHistoryPage(string? repositoryId)
+    {
+        if (App.Current is App app && app.MainWindow is MainWindow window)
+        {
+            window.MainFrame.Navigate(typeof(HistoryPage), repositoryId);
+        }
+    }
+
     private void RepositoryEnabledCheckBox_Click(object sender, RoutedEventArgs e)
     {
         if (sender is CheckBox checkBox && checkBox.Tag is string id)

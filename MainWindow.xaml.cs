@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using System;
 using System.IO;
 
@@ -22,4 +23,6 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 640));
         RootFrame.Navigate(typeof(MainPage));
     }
+
+    public Frame MainFrame => RootFrame;
 }
