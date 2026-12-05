@@ -81,15 +81,9 @@ public class NotificationService
         {
             if (_trayIcon is not null)
             {
-                nint iconHandle = _trayIcon.Icon?.Handle ?? nint.Zero;
-                if (iconHandle != nint.Zero)
-                {
-                    _trayIcon.ShowNotification(title, message, customIconHandle: iconHandle);
-                }
-                else
-                {
-                    _trayIcon.ShowNotification(title, message, NotificationIcon.Info);
-                }
+                // H.NotifyIcon requires custom notification icons to be 16x16.
+                // The application tray icon is 32x32, so use the built-in icon here.
+                _trayIcon.ShowNotification(title, message, NotificationIcon.Info);
             }
         }
         catch (Exception ex)
