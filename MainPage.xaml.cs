@@ -1,5 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -19,6 +21,7 @@ public sealed class RepositoryItemViewModel
     public string LastError { get; }
     public Visibility ErrorVisibility { get; }
     public string EnableTooltip { get; }
+    public string OpenTooltip { get; }
     public string HistoryTooltip { get; }
     public string EditTooltip { get; }
     public string DeleteTooltip { get; }
@@ -50,6 +53,7 @@ public sealed class RepositoryItemViewModel
             : Visibility.Visible;
 
         EnableTooltip = loc.GetString("RepoList_Tooltip_Enabled");
+        OpenTooltip = loc.GetString("RepoList_Tooltip_Open");
         HistoryTooltip = loc.GetString("RepoList_Tooltip_History");
         EditTooltip = loc.GetString("RepoList_Tooltip_Edit");
         DeleteTooltip = loc.GetString("RepoList_Tooltip_Delete");
@@ -219,6 +223,103 @@ public sealed partial class MainPage : Page
         {
             NavigateToHistoryPage(repositoryId);
         }
+    }
+
+    private async void RepositoryOpenButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string repositoryId)
+        {
+            return;
+        }
+
+        var repo = App.Current.ConfigService.Settings.Repositories.FirstOrDefault(r => r.Id == repositoryId);
+        if (repo is null)
+        {
+            return;
+        }
+
+        if (TryOpenRepositoryLocation(repo.Url))
+        {
+            return;
+        }
+
+        var loc = App.Current.LocalizationService;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = loc.GetString("RepoList_Open_Title"),
+            Content = loc.GetString("RepoList_Open_Error_Message", repo.Url),
+            CloseButtonText = loc.GetString("RepoList_Open_CloseButton")
+        };
+
+        await dialog.ShowAsync();
+    }
+
+    private static bool TryOpenRepositoryLocation(string location)
+    {
+        if (string.IsNullOrWhiteSpace(location))
+        {
+            return false;
+        }
+
+        string target = location.Trim().Trim('"');
+
+        try
+        {
+            if (Uri.TryCreate(target, UriKind.Absolute, out var uri))
+            {
+                if (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                {
+                    Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+                    return true;
+                }
+
+                if (uri.IsFile)
+                {
+                    return TryOpenLocalPath(uri.LocalPath);
+                }
+            }
+
+            return TryOpenLocalPath(target);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryOpenLocalPath(string path)
+    {
+        string expandedPath = Environment.ExpandEnvironmentVariables(path);
+        if (string.IsNullOrWhiteSpace(expandedPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (Directory.Exists(expandedPath))
+            {
+                var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
+                startInfo.ArgumentList.Add(expandedPath);
+                Process.Start(startInfo);
+                return true;
+            }
+
+            if (File.Exists(expandedPath))
+            {
+                var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
+                startInfo.ArgumentList.Add($"/select,{expandedPath}");
+                Process.Start(startInfo);
+                return true;
+            }
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+
+        return false;
     }
 
     private void NavigateToHistoryPage(string? repositoryId)

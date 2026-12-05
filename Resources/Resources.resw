@@ -88,6 +88,9 @@
   <data name="RepoList_Tooltip_Enabled" xml:space="preserve">
     <value>Enable/Disable monitoring</value>
   </data>
+  <data name="RepoList_Tooltip_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
   <data name="RepoList_Tooltip_History" xml:space="preserve">
     <value>View History</value>
   </data>
@@ -114,6 +117,15 @@
   </data>
   <data name="RepoList_Delete_Button" xml:space="preserve">
     <value>Delete</value>
+  </data>
+  <data name="RepoList_Open_Title" xml:space="preserve">
+    <value>Open Repository</value>
+  </data>
+  <data name="RepoList_Open_Error_Message" xml:space="preserve">
+    <value>Could not open the following location. Check that the folder exists or that the URL is valid: {0}</value>
+  </data>
+  <data name="RepoList_Open_CloseButton" xml:space="preserve">
+    <value>Close</value>
   </data>
 
   <!-- History Page -->
