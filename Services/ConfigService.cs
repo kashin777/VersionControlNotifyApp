@@ -8,8 +8,8 @@ namespace VersionControlNotifyApp.Services;
 
 public class ConfigService
 {
-    private static readonly string SettingsFilePath = Path.Combine(AppContext.BaseDirectory, "usersettings.json");
-    private static readonly string HistoryFilePath = Path.Combine(AppContext.BaseDirectory, "history.json");
+    private static readonly string SettingsFilePath = AppPaths.SettingsFilePath;
+    private static readonly string HistoryFilePath = AppPaths.HistoryFilePath;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -102,6 +102,7 @@ public class ConfigService
             try
             {
                 string json = JsonSerializer.Serialize(_settings, JsonOptions);
+                AppPaths.EnsureDataDirectory();
                 File.WriteAllText(SettingsFilePath, json);
             }
             catch (Exception ex)
@@ -120,6 +121,7 @@ public class ConfigService
             try
             {
                 string json = JsonSerializer.Serialize(_history, JsonOptions);
+                AppPaths.EnsureDataDirectory();
                 File.WriteAllText(HistoryFilePath, json);
             }
             catch (Exception ex)

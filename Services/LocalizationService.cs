@@ -14,7 +14,7 @@ namespace VersionControlNotifyApp.Services;
 
 public class LocalizationService
 {
-    private static readonly string LanguageSettingsFilePath = Path.Combine(AppContext.BaseDirectory, "language.json");
+    private static readonly string LanguageSettingsFilePath = AppPaths.LanguageSettingsFilePath;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     private Assembly? _resourceAssembly;
@@ -151,6 +151,7 @@ public class LocalizationService
             {
                 var settings = new LanguageSettings { LanguageCode = languageCode };
                 string json = System.Text.Json.JsonSerializer.Serialize(settings, JsonOptions);
+                AppPaths.EnsureDataDirectory();
                 File.WriteAllText(LanguageSettingsFilePath, json);
             }
             catch (Exception ex)
