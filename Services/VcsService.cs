@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using LibGit2Sharp;
@@ -17,10 +20,11 @@ public record VcsCheckResult(string LatestRevision, string? DetailMessage = null
 
 public class VcsService
 {
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> GitCacheLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly string GitCacheRoot = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "VersionControlNotifyApp",
-        "GitCache");
+        "VCN",
+        "G");
 
     public Task<VcsCheckResult> GetLatestRevisionAsync(RepositoryConfig config, CancellationToken cancellationToken = default)
     {
@@ -53,6 +57,49 @@ public class VcsService
                 _ => throw new NotSupportedException($"Unsupported repository type: {config.Type}")
             };
         }, cancellationToken);
+    }
+
+    public Task ClearCommitLogCacheAsync(RepositoryConfig config, CancellationToken cancellationToken = default)
+    {
+        if (config.Type != RepositoryType.Git)
+        {
+            return Task.CompletedTask;
+        }
+
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string cacheId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(config.Id)))[..20];
+            string repoCachePath = Path.Combine(GitCacheRoot, cacheId);
+            var cacheLock = GitCacheLocks.GetOrAdd(repoCachePath, static _ => new SemaphoreSlim(1, 1));
+            cacheLock.Wait(cancellationToken);
+            try
+            {
+                if (Directory.Exists(repoCachePath))
+                {
+                    DeleteGitCacheDirectory(repoCachePath);
+                }
+            }
+            finally
+            {
+                cacheLock.Release();
+            }
+        }, cancellationToken);
+    }
+
+    private static void ClearReadOnlyAttributes(string directoryPath)
+    {
+        foreach (string path in Directory.EnumerateFileSystemEntries(directoryPath, "*", SearchOption.AllDirectories)
+            .Prepend(directoryPath))
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
+    }
+
+    private static void DeleteGitCacheDirectory(string directoryPath)
+    {
+        ClearReadOnlyAttributes(directoryPath);
+        Directory.Delete(directoryPath, recursive: true);
     }
 
     private static CredentialsHandler? CreateGitCredentialsHandler(RepositoryConfig config)
@@ -102,20 +149,41 @@ public class VcsService
         int maxCount,
         CancellationToken cancellationToken)
     {
+        string cacheId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(config.Id)))[..20];
+        string repoCachePath = Path.Combine(GitCacheRoot, cacheId);
+        var cacheLock = GitCacheLocks.GetOrAdd(repoCachePath, static _ => new SemaphoreSlim(1, 1));
+        cacheLock.Wait(cancellationToken);
+        try
+        {
+            return GetGitCommitLogsCore(config, maxCount, cancellationToken);
+        }
+        finally
+        {
+            cacheLock.Release();
+        }
+    }
+
+    private static List<VcsLogEntry> GetGitCommitLogsCore(
+        RepositoryConfig config,
+        int maxCount,
+        CancellationToken cancellationToken)
+    {
         if (string.IsNullOrWhiteSpace(config.Url))
         {
             throw new ArgumentException("Repository URL is empty.");
         }
 
         Directory.CreateDirectory(GitCacheRoot);
-        string repoCachePath = Path.Combine(GitCacheRoot, config.Id);
+        string cacheId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(config.Id)))[..20];
+        string repoCachePath = Path.Combine(GitCacheRoot, cacheId);
+        MigrateLegacyGitCache(config.Id, repoCachePath);
         var credentialsHandler = CreateGitCredentialsHandler(config);
 
         if (!Repository.IsValid(repoCachePath))
         {
             if (Directory.Exists(repoCachePath))
             {
-                Directory.Delete(repoCachePath, recursive: true);
+                DeleteGitCacheDirectory(repoCachePath);
             }
 
             var cloneOptions = new CloneOptions
@@ -201,6 +269,38 @@ public class VcsService
         }
 
         return logs;
+    }
+
+    private static void MigrateLegacyGitCache(string repositoryId, string destinationPath)
+    {
+        if (Directory.Exists(destinationPath))
+        {
+            return;
+        }
+
+        string legacyPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "VersionControlNotifyApp",
+            "GitCache",
+            repositoryId);
+
+        if (!Repository.IsValid(legacyPath))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.Move(legacyPath, destinationPath);
+        }
+        catch (IOException)
+        {
+            // Keep using the shorter destination and clone there if migration is unavailable.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Keep using the shorter destination and clone there if migration is unavailable.
+        }
     }
 
     private static SvnClient CreateSvnClient(RepositoryConfig config)

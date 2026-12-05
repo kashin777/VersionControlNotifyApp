@@ -152,6 +152,7 @@ public sealed partial class HistoryPage : Page
         DescriptionTextBlock.Text = loc.GetString("HistoryPage_Description");
         ToolTipService.SetToolTip(BackButton, loc.GetString("HistoryPage_BackButton_Tooltip"));
         RefreshText.Text = loc.GetString("HistoryPage_RefreshButton");
+        ClearCacheText.Text = loc.GetString("HistoryPage_ClearCacheButton");
         
         // Filter Bar
         FilterRepositoryLabel.Text = loc.GetString("HistoryPage_Filter_Repository");
@@ -174,7 +175,7 @@ public sealed partial class HistoryPage : Page
         }
     }
 
-    private async Task LoadLogsAsync()
+    private async Task LoadLogsAsync(bool clearGitCache = false)
     {
         _loadCts?.Cancel();
         _loadCts?.Dispose();
@@ -203,6 +204,15 @@ public sealed partial class HistoryPage : Page
             {
                 UpdateEmptyState(isLoading: false);
                 return;
+            }
+
+            if (clearGitCache)
+            {
+                foreach (var repo in targetRepos)
+                {
+                    token.ThrowIfCancellationRequested();
+                    await App.Current.VcsService.ClearCommitLogCacheAsync(repo, token);
+                }
             }
 
             var allLogs = new List<VcsLogEntry>();
@@ -246,6 +256,11 @@ public sealed partial class HistoryPage : Page
         {
             // Newer load started or page unloaded
         }
+        catch (Exception ex)
+        {
+            ErrorInfoBar.Message = ex.Message;
+            ErrorInfoBar.IsOpen = true;
+        }
         finally
         {
             if (!token.IsCancellationRequested)
@@ -260,6 +275,7 @@ public sealed partial class HistoryPage : Page
     {
         var loc = App.Current.LocalizationService;
         RefreshButton.IsEnabled = !isLoading;
+        ClearCacheButton.IsEnabled = !isLoading;
         LoadingRing.IsActive = isLoading;
         LoadingRing.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
         RefreshIcon.Visibility = isLoading ? Visibility.Collapsed : Visibility.Visible;
@@ -318,5 +334,10 @@ public sealed partial class HistoryPage : Page
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
         await LoadLogsAsync();
+    }
+
+    private async void ClearCacheButton_Click(object sender, RoutedEventArgs e)
+    {
+        await LoadLogsAsync(clearGitCache: true);
     }
 }
