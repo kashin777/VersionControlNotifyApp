@@ -11,6 +11,9 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
 
+        UpdateLocalizedTitle();
+        App.Current.LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
+
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
@@ -22,6 +25,16 @@ public sealed partial class MainWindow : Window
 
         AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 640));
         RootFrame.Navigate(typeof(MainPage));
+    }
+
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e)
+    {
+        UpdateLocalizedTitle();
+    }
+
+    private void UpdateLocalizedTitle()
+    {
+        AppTitleBar.Title = App.Current.LocalizationService.GetString("AppTitle");
     }
 
     public Frame MainFrame => RootFrame;

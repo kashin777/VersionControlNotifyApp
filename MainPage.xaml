@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:VersionControlNotifyApp"
+    xmlns:vm="using:VersionControlNotifyApp"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
@@ -24,8 +25,8 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Spacing="4">
-                <TextBlock Text="リポジトリ監視設定" Style="{StaticResource TitleTextBlockStyle}" />
-                <TextBlock
+                <TextBlock x:Name="TitleTextBlock" Text="リポジトリ監視設定" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock x:Name="DescriptionTextBlock"
                     Text="Git / SVN リポジトリの更新をバックグラウンドで監視し、通知センターへお知らせします。"
                     Style="{StaticResource BodyTextBlockStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -45,9 +46,21 @@
                     Click="AddRepositoryButton_Click">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE710;" FontSize="14" />
-                        <TextBlock Text="リポジトリを追加" />
+                        <TextBlock x:Name="AddRepositoryText" Text="リポジトリを追加" />
                     </StackPanel>
                 </Button>
+                <!-- Language Selector -->
+                <ComboBox x:Name="LanguageComboBox"
+                          Width="140"
+                          VerticalAlignment="Center"
+                          SelectionChanged="LanguageComboBox_SelectionChanged"
+                          ToolTipService.ToolTip="言語 / Language">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding DisplayName}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
             </StackPanel>
         </Grid>
 
@@ -67,7 +80,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock
+                <TextBlock x:Name="CheckIntervalLabel"
                     Grid.Column="0"
                     Text="チェック間隔（分）:"
                     VerticalAlignment="Center"
@@ -104,7 +117,7 @@
                     SelectionMode="None"
                     Padding="8">
                     <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="local:RepositoryItemViewModel">
+                        <DataTemplate x:DataType="vm:RepositoryItemViewModel">
                             <Grid Padding="12,10" ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -120,7 +133,7 @@
                                     Click="RepositoryEnabledCheckBox_Click"
                                     MinWidth="0"
                                     VerticalAlignment="Center"
-                                    ToolTipService.ToolTip="監視の有効/無効" />
+                                    ToolTipService.ToolTip="{x:Bind EnableTooltip}" />
 
                                 <Border
                                     Grid.Column="1"
@@ -162,19 +175,19 @@
                                     <Button
                                         Tag="{x:Bind Id}"
                                         Click="RepositoryHistoryButton_Click"
-                                        ToolTipService.ToolTip="履歴を表示">
+                                        ToolTipService.ToolTip="{x:Bind HistoryTooltip}">
                                         <FontIcon Glyph="&#xE81C;" FontSize="14" />
                                     </Button>
                                     <Button
                                         Tag="{x:Bind Id}"
                                         Click="EditRepositoryButton_Click"
-                                        ToolTipService.ToolTip="編集">
+                                        ToolTipService.ToolTip="{x:Bind EditTooltip}">
                                         <FontIcon Glyph="&#xE70F;" FontSize="14" />
                                     </Button>
                                     <Button
                                         Tag="{x:Bind Id}"
                                         Click="DeleteRepositoryButton_Click"
-                                        ToolTipService.ToolTip="削除">
+                                        ToolTipService.ToolTip="{x:Bind DeleteTooltip}">
                                         <FontIcon Glyph="&#xE74D;" FontSize="14" />
                                     </Button>
                                 </StackPanel>
@@ -190,11 +203,11 @@
                     Spacing="8"
                     Visibility="Collapsed">
                     <FontIcon Glyph="&#xE8F1;" FontSize="36" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                    <TextBlock
+                    <TextBlock x:Name="EmptyStateTitleTextBlock"
                         Text="監視対象のリポジトリが登録されていません"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock
+                    <TextBlock x:Name="EmptyStateDescriptionTextBlock"
                         Text="右上の「リポジトリを追加」から Git または SVN のリポジトリを登録してください。"
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
@@ -203,7 +216,7 @@
         </Border>
 
         <!-- Footer Note -->
-        <TextBlock
+        <TextBlock x:Name="FooterNoteTextBlock"
             Grid.Row="3"
             Text="※ このウィンドウを閉じても、アプリはタスクトレイに常駐しバックグラウンドで監視を継続します。"
             Style="{StaticResource CaptionTextBlockStyle}"

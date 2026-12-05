@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using VersionControlNotifyApp.Models;
+using VersionControlNotifyApp.Services;
 
 namespace VersionControlNotifyApp;
 
@@ -17,9 +18,15 @@ public sealed class RepositoryItemViewModel
     public string StatusSummary { get; }
     public string LastError { get; }
     public Visibility ErrorVisibility { get; }
+    public string EnableTooltip { get; }
+    public string HistoryTooltip { get; }
+    public string EditTooltip { get; }
+    public string DeleteTooltip { get; }
 
     public RepositoryItemViewModel(RepositoryConfig config)
     {
+        var loc = App.Current.LocalizationService;
+        
         Id = config.Id;
         DisplayName = string.IsNullOrWhiteSpace(config.Name) ? config.Url : config.Name;
         Url = config.Url;
@@ -27,25 +34,32 @@ public sealed class RepositoryItemViewModel
         IsEnabled = config.IsEnabled;
 
         string rev = string.IsNullOrWhiteSpace(config.LastCheckedRevision)
-            ? "未取得"
+            ? loc.GetString("RepoList_Status_NotFetched")
             : (config.LastCheckedRevision.Length > 10
                 ? config.LastCheckedRevision[..10]
                 : config.LastCheckedRevision);
 
         string checkedAt = config.LastCheckedAt.HasValue
             ? config.LastCheckedAt.Value.ToString("yyyy/MM/dd HH:mm:ss")
-            : "未チェック";
+            : loc.GetString("RepoList_Status_NeverChecked");
 
-        StatusSummary = $"最新リビジョン: {rev}  |  最終確認: {checkedAt}";
+        StatusSummary = loc.GetString("RepoList_Status_Summary", rev, checkedAt);
         LastError = config.LastError ?? string.Empty;
         ErrorVisibility = string.IsNullOrWhiteSpace(config.LastError)
             ? Visibility.Collapsed
             : Visibility.Visible;
+
+        EnableTooltip = loc.GetString("RepoList_Tooltip_Enabled");
+        HistoryTooltip = loc.GetString("RepoList_Tooltip_History");
+        EditTooltip = loc.GetString("RepoList_Tooltip_Edit");
+        DeleteTooltip = loc.GetString("RepoList_Tooltip_Delete");
     }
 }
 
 public sealed partial class MainPage : Page
 {
+    private sealed record LanguageOption(string Code, string DisplayName);
+
     private readonly ObservableCollection<RepositoryItemViewModel> _items = new();
     private bool _isInitializing = true;
 
@@ -56,6 +70,14 @@ public sealed partial class MainPage : Page
 
         Loaded += MainPage_Loaded;
         Unloaded += MainPage_Unloaded;
+        
+        // Subscribe to language changes
+        App.Current.LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
+    }
+
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(() => UpdateLocalizedStrings());
     }
 
     private void MainPage_Loaded(object sender, RoutedEventArgs e)
@@ -63,11 +85,13 @@ public sealed partial class MainPage : Page
         App.Current.MonitorService.StatusChanged += MonitorService_StatusChanged;
         LoadFromConfig();
         UpdateMonitorStatus();
+        UpdateLocalizedStrings();
     }
 
     private void MainPage_Unloaded(object sender, RoutedEventArgs e)
     {
         App.Current.MonitorService.StatusChanged -= MonitorService_StatusChanged;
+        App.Current.LocalizationService.LanguageChanged -= LocalizationService_LanguageChanged;
     }
 
     private void MonitorService_StatusChanged(object? sender, EventArgs e)
@@ -77,6 +101,58 @@ public sealed partial class MainPage : Page
             RefreshRepositoryList();
             UpdateMonitorStatus();
         });
+    }
+
+    private void InitializeLanguageComboBox()
+    {
+        var loc = App.Current.LocalizationService;
+        var languages = new[]
+        {
+            new LanguageOption("auto", loc.GetString("Settings_Language_SystemDefault")),
+            new LanguageOption("ja-JP", loc.GetString("Settings_Language_Japanese")),
+            new LanguageOption("en-US", loc.GetString("Settings_Language_English"))
+        };
+
+        _isInitializing = true;
+        LanguageComboBox.ItemsSource = languages;
+        var currentLang = App.Current.ConfigService.Settings.LanguageCode;
+        int selectedIndex = Array.FindIndex(languages, l => l.Code == currentLang);
+        LanguageComboBox.SelectedIndex = selectedIndex >= 0 ? selectedIndex : 0;
+        _isInitializing = false;
+    }
+
+    private void LanguageComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing || LanguageComboBox.SelectedItem is not { } selected)
+        {
+            return;
+        }
+
+        if (selected is LanguageOption option)
+        {
+            App.Current.ConfigService.Settings.LanguageCode = option.Code;
+            App.Current.ConfigService.SaveSettings();
+            App.Current.LocalizationService.SetLanguage(option.Code);
+        }
+    }
+
+    private void UpdateLocalizedStrings()
+    {
+        var loc = App.Current.LocalizationService;
+        
+        TitleTextBlock.Text = loc.GetString("MainPage_Title");
+        DescriptionTextBlock.Text = loc.GetString("MainPage_Description");
+        CheckNowText.Text = loc.GetString("MainPage_CheckNow");
+        AddRepositoryText.Text = loc.GetString("MainPage_AddRepository");
+        CheckIntervalLabel.Text = loc.GetString("MainPage_CheckInterval");
+        EmptyStateTitleTextBlock.Text = loc.GetString("MainPage_EmptyState_Title");
+        EmptyStateDescriptionTextBlock.Text = loc.GetString("MainPage_EmptyState_Description");
+        FooterNoteTextBlock.Text = loc.GetString("MainPage_Footer_Note");
+        ToolTipService.SetToolTip(LanguageComboBox, loc.GetString("Settings_Language_Description"));
+        InitializeLanguageComboBox();
+        
+        UpdateMonitorStatus();
+        RefreshRepositoryList();
     }
 
     private void LoadFromConfig()
@@ -101,19 +177,20 @@ public sealed partial class MainPage : Page
 
     private void UpdateMonitorStatus()
     {
+        var loc = App.Current.LocalizationService;
         bool isChecking = App.Current.MonitorService.IsChecking;
         CheckNowButton.IsEnabled = !isChecking;
         CheckingRing.IsActive = isChecking;
         CheckingRing.Visibility = isChecking ? Visibility.Visible : Visibility.Collapsed;
         CheckNowIcon.Visibility = isChecking ? Visibility.Collapsed : Visibility.Visible;
-        CheckNowText.Text = isChecking ? "チェック中..." : "今すぐチェック";
+        CheckNowText.Text = isChecking ? loc.GetString("MainPage_Checking") : loc.GetString("MainPage_CheckNow");
 
         DateTime? lastRun = App.Current.MonitorService.LastRunAt;
         StatusTextBlock.Text = isChecking
-            ? "リモートリポジトリを確認しています..."
+            ? loc.GetString("MainPage_Status_Checking")
             : (lastRun.HasValue
-                ? $"最終一括チェック: {lastRun.Value:HH:mm:ss}"
-                : "待機中");
+                ? loc.GetString("MainPage_Status_LastRun", lastRun.Value.ToString("HH:mm:ss"))
+                : loc.GetString("MainPage_Status_Idle"));
     }
 
     private void IntervalNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
@@ -203,10 +280,10 @@ public sealed partial class MainPage : Page
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "リポジトリの削除",
-                Content = $"「{(string.IsNullOrWhiteSpace(repo.Name) ? repo.Url : repo.Name)}」を監視リストから削除しますか？",
-                PrimaryButtonText = "削除",
-                CloseButtonText = "キャンセル",
+                Title = App.Current.LocalizationService.GetString("RepoList_Delete_Title"),
+                Content = App.Current.LocalizationService.GetString("RepoList_Delete_Message", string.IsNullOrWhiteSpace(repo.Name) ? repo.Url : repo.Name),
+                PrimaryButtonText = App.Current.LocalizationService.GetString("RepoList_Delete_Button"),
+                CloseButtonText = App.Current.LocalizationService.GetString("RepoDialog_CancelButton"),
                 DefaultButton = ContentDialogButton.Close
             };
 
@@ -221,16 +298,17 @@ public sealed partial class MainPage : Page
 
     private async System.Threading.Tasks.Task<bool> ShowRepositoryDialogAsync(RepositoryConfig target, bool isNew)
     {
+        var loc = App.Current.LocalizationService;
         var nameBox = new TextBox
         {
-            Header = "表示名",
-            PlaceholderText = "例: MyProject",
+            Header = loc.GetString("RepoDialog_NameHeader"),
+            PlaceholderText = loc.GetString("RepoDialog_NamePlaceholder"),
             Text = target.Name
         };
 
         var typeCombo = new ComboBox
         {
-            Header = "リポジトリ種別",
+            Header = loc.GetString("RepoDialog_TypeHeader"),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             ItemsSource = new[] { "Git", "SVN" },
             SelectedIndex = target.Type == RepositoryType.Svn ? 1 : 0
@@ -238,26 +316,26 @@ public sealed partial class MainPage : Page
 
         var urlBox = new TextBox
         {
-            Header = "リポジトリ URL",
-            PlaceholderText = "https://github.com/user/repo.git",
+            Header = loc.GetString("RepoDialog_UrlHeader"),
+            PlaceholderText = loc.GetString("RepoDialog_UrlPlaceholder"),
             Text = target.Url
         };
 
         var usernameBox = new TextBox
         {
-            Header = "ユーザー名 / ID（認証が必要な場合）",
+            Header = loc.GetString("RepoDialog_UsernameHeader"),
             Text = target.Username
         };
 
         var passwordBox = new PasswordBox
         {
-            Header = "パスワード / トークン（平文で保存されます）",
+            Header = loc.GetString("RepoDialog_PasswordHeader"),
             Password = target.Password
         };
 
         var enabledCheck = new CheckBox
         {
-            Content = "監視を有効にする",
+            Content = loc.GetString("RepoDialog_EnabledLabel"),
             IsChecked = target.IsEnabled
         };
 
@@ -280,10 +358,10 @@ public sealed partial class MainPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = isNew ? "リポジトリの追加" : "リポジトリの編集",
+            Title = loc.GetString(isNew ? "RepoDialog_AddTitle" : "RepoDialog_EditTitle"),
             Content = panel,
-            PrimaryButtonText = "保存",
-            CloseButtonText = "キャンセル",
+            PrimaryButtonText = loc.GetString("RepoDialog_SaveButton"),
+            CloseButtonText = loc.GetString("RepoDialog_CancelButton"),
             DefaultButton = ContentDialogButton.Primary
         };
 
@@ -291,7 +369,7 @@ public sealed partial class MainPage : Page
         {
             if (string.IsNullOrWhiteSpace(urlBox.Text))
             {
-                errorText.Text = "リポジトリ URL を入力してください。";
+                errorText.Text = loc.GetString("RepoDialog_Error_UrlRequired");
                 errorText.Visibility = Visibility.Visible;
                 args.Cancel = true;
             }

@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- App Title -->
+  <data name="AppTitle" xml:space="preserve">
+    <value>リポジトリ監視</value>
+  </data>
+
+  <!-- Main Page -->
+  <data name="MainPage_Title" xml:space="preserve">
+    <value>リポジトリ監視設定</value>
+  </data>
+  <data name="MainPage_Description" xml:space="preserve">
+    <value>Git / SVN リポジトリの更新をバックグラウンドで監視し、通知センターへお知らせします。</value>
+  </data>
+  <data name="MainPage_CheckNow" xml:space="preserve">
+    <value>今すぐチェック</value>
+  </data>
+  <data name="MainPage_Checking" xml:space="preserve">
+    <value>チェック中...</value>
+  </data>
+  <data name="MainPage_AddRepository" xml:space="preserve">
+    <value>リポジトリを追加</value>
+  </data>
+  <data name="MainPage_CheckInterval" xml:space="preserve">
+    <value>チェック間隔（分）:</value>
+  </data>
+  <data name="MainPage_Status_Checking" xml:space="preserve">
+    <value>リモートリポジトリを確認しています...</value>
+  </data>
+  <data name="MainPage_Status_LastRun" xml:space="preserve">
+    <value>最終一括チェック: {0}</value>
+  </data>
+  <data name="MainPage_Status_Idle" xml:space="preserve">
+    <value>待機中</value>
+  </data>
+  <data name="MainPage_EmptyState_Title" xml:space="preserve">
+    <value>監視対象のリポジトリが登録されていません</value>
+  </data>
+  <data name="MainPage_EmptyState_Description" xml:space="preserve">
+    <value>右上の「リポジトリを追加」から Git または SVN のリポジトリを登録してください。</value>
+  </data>
+  <data name="MainPage_Footer_Note" xml:space="preserve">
+    <value>※ このウィンドウを閉じても、アプリはタスクトレイに常駐しバックグラウンドで監視を継続します。</value>
+  </data>
+
+  <!-- Repository Dialog -->
+  <data name="RepoDialog_AddTitle" xml:space="preserve">
+    <value>リポジトリの追加</value>
+  </data>
+  <data name="RepoDialog_EditTitle" xml:space="preserve">
+    <value>リポジトリの編集</value>
+  </data>
+  <data name="RepoDialog_NameHeader" xml:space="preserve">
+    <value>表示名</value>
+  </data>
+  <data name="RepoDialog_NamePlaceholder" xml:space="preserve">
+    <value>例: MyProject</value>
+  </data>
+  <data name="RepoDialog_TypeHeader" xml:space="preserve">
+    <value>リポジトリ種別</value>
+  </data>
+  <data name="RepoDialog_UrlHeader" xml:space="preserve">
+    <value>リポジトリ URL</value>
+  </data>
+  <data name="RepoDialog_UrlPlaceholder" xml:space="preserve">
+    <value>https://github.com/user/repo.git</value>
+  </data>
+  <data name="RepoDialog_UsernameHeader" xml:space="preserve">
+    <value>ユーザー名 / ID（認証が必要な場合）</value>
+  </data>
+  <data name="RepoDialog_PasswordHeader" xml:space="preserve">
+    <value>パスワード / トークン（平文で保存されます）</value>
+  </data>
+  <data name="RepoDialog_EnabledLabel" xml:space="preserve">
+    <value>監視を有効にする</value>
+  </data>
+  <data name="RepoDialog_SaveButton" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="RepoDialog_CancelButton" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="RepoDialog_Error_UrlRequired" xml:space="preserve">
+    <value>リポジトリ URL を入力してください。</value>
+  </data>
+
+  <!-- Repository List -->
+  <data name="RepoList_Tooltip_Enabled" xml:space="preserve">
+    <value>監視の有効/無効</value>
+  </data>
+  <data name="RepoList_Tooltip_History" xml:space="preserve">
+    <value>履歴を表示</value>
+  </data>
+  <data name="RepoList_Tooltip_Edit" xml:space="preserve">
+    <value>編集</value>
+  </data>
+  <data name="RepoList_Tooltip_Delete" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="RepoList_Status_NeverChecked" xml:space="preserve">
+    <value>未チェック</value>
+  </data>
+  <data name="RepoList_Status_NotFetched" xml:space="preserve">
+    <value>未取得</value>
+  </data>
+  <data name="RepoList_Status_Summary" xml:space="preserve">
+    <value>最新リビジョン: {0}  |  最終確認: {1}</value>
+  </data>
+  <data name="RepoList_Delete_Title" xml:space="preserve">
+    <value>リポジトリの削除</value>
+  </data>
+  <data name="RepoList_Delete_Message" xml:space="preserve">
+    <value>「{0}」を監視リストから削除しますか？</value>
+  </data>
+  <data name="RepoList_Delete_Button" xml:space="preserve">
+    <value>削除</value>
+  </data>
+
+  <!-- History Page -->
+  <data name="HistoryPage_Title" xml:space="preserve">
+    <value>コミット / リビジョン履歴</value>
+  </data>
+  <data name="HistoryPage_Description" xml:space="preserve">
+    <value>リポジトリの git log / svn log を取得して表示します。</value>
+  </data>
+  <data name="HistoryPage_BackButton_Tooltip" xml:space="preserve">
+    <value>設定画面に戻る</value>
+  </data>
+  <data name="HistoryPage_RefreshButton" xml:space="preserve">
+    <value>最新のログを取得</value>
+  </data>
+  <data name="HistoryPage_Refreshing" xml:space="preserve">
+    <value>取得中...</value>
+  </data>
+  <data name="HistoryPage_Filter_Repository" xml:space="preserve">
+    <value>リポジトリ:</value>
+  </data>
+  <data name="HistoryPage_Filter_AllRepositories" xml:space="preserve">
+    <value>すべてのリポジトリ</value>
+  </data>
+  <data name="HistoryPage_Filter_Placeholder" xml:space="preserve">
+    <value>リポジトリを選択</value>
+  </data>
+  <data name="HistoryPage_Filter_MaxEntries" xml:space="preserve">
+    <value>表示件数:</value>
+  </data>
+  <data name="HistoryPage_Error_Title" xml:space="preserve">
+    <value>ログ取得エラー</value>
+  </data>
+  <data name="HistoryPage_Empty_Title" xml:space="preserve">
+    <value>履歴がありません</value>
+  </data>
+  <data name="HistoryPage_Empty_Message" xml:space="preserve">
+    <value>対象リポジトリのコミット履歴が見つかりませんでした。</value>
+  </data>
+  <data name="HistoryPage_Author_Unknown" xml:space="preserve">
+    <value>作成者不明</value>
+  </data>
+  <data name="HistoryPage_Author_Label" xml:space="preserve">
+    <value>作成者: {0}</value>
+  </data>
+  <data name="HistoryPage_NoMessage" xml:space="preserve">
+    <value>(コミットメッセージなし)</value>
+  </data>
+
+  <!-- Tray Menu -->
+  <data name="TrayMenu_OpenSettings" xml:space="preserve">
+    <value>設定を開く</value>
+  </data>
+  <data name="TrayMenu_CheckNow" xml:space="preserve">
+    <value>今すぐチェック</value>
+  </data>
+  <data name="TrayMenu_Exit" xml:space="preserve">
+    <value>終了</value>
+  </data>
+  <data name="TrayMenu_Tooltip" xml:space="preserve">
+    <value>リポジトリ監視中</value>
+  </data>
+
+  <!-- Notifications -->
+  <data name="Notification_RepoUpdated_Title" xml:space="preserve">
+    <value>リポジトリ更新: {0}</value>
+  </data>
+  <data name="Notification_RepoUpdated_Body" xml:space="preserve">
+    <value>新しい更新が検出されました ({0})</value>
+  </data>
+  <data name="Notification_RepoUpdated_Body_Detail" xml:space="preserve">
+    <value>新しい更新が検出されました ({0})</value>
+  </data>
+
+  <!-- Settings -->
+  <data name="Settings_Language" xml:space="preserve">
+    <value>言語</value>
+  </data>
+  <data name="Settings_Language_Description" xml:space="preserve">
+    <value>アプリケーションの言語を選択します。完全に反映するには再起動が必要です。</value>
+  </data>
+  <data name="Settings_Language_SystemDefault" xml:space="preserve">
+    <value>システム既定</value>
+  </data>
+  <data name="Settings_Language_Japanese" xml:space="preserve">
+    <value>日本語</value>
+  </data>
+  <data name="Settings_Language_English" xml:space="preserve">
+    <value>English</value>
+  </data>
+</root>

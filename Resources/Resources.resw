@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- App Title -->
+  <data name="AppTitle" xml:space="preserve">
+    <value>Repository Monitoring</value>
+  </data>
+
+  <!-- Main Page -->
+  <data name="MainPage_Title" xml:space="preserve">
+    <value>Repository Monitoring Settings</value>
+  </data>
+  <data name="MainPage_Description" xml:space="preserve">
+    <value>Monitor Git / SVN repository updates in the background and notify via notification center.</value>
+  </data>
+  <data name="MainPage_CheckNow" xml:space="preserve">
+    <value>Check Now</value>
+  </data>
+  <data name="MainPage_Checking" xml:space="preserve">
+    <value>Checking...</value>
+  </data>
+  <data name="MainPage_AddRepository" xml:space="preserve">
+    <value>Add Repository</value>
+  </data>
+  <data name="MainPage_CheckInterval" xml:space="preserve">
+    <value>Check Interval (minutes):</value>
+  </data>
+  <data name="MainPage_Status_Checking" xml:space="preserve">
+    <value>Checking remote repositories...</value>
+  </data>
+  <data name="MainPage_Status_LastRun" xml:space="preserve">
+    <value>Last check: {0}</value>
+  </data>
+  <data name="MainPage_Status_Idle" xml:space="preserve">
+    <value>Idle</value>
+  </data>
+  <data name="MainPage_EmptyState_Title" xml:space="preserve">
+    <value>No repositories registered</value>
+  </data>
+  <data name="MainPage_EmptyState_Description" xml:space="preserve">
+    <value>Add a Git or SVN repository to monitor using the "Add Repository" button.</value>
+  </data>
+  <data name="MainPage_Footer_Note" xml:space="preserve">
+    <value>Closing this window keeps the app running in the system tray, monitoring in the background.</value>
+  </data>
+
+  <!-- Repository Dialog -->
+  <data name="RepoDialog_AddTitle" xml:space="preserve">
+    <value>Add Repository</value>
+  </data>
+  <data name="RepoDialog_EditTitle" xml:space="preserve">
+    <value>Edit Repository</value>
+  </data>
+  <data name="RepoDialog_NameHeader" xml:space="preserve">
+    <value>Display Name</value>
+  </data>
+  <data name="RepoDialog_NamePlaceholder" xml:space="preserve">
+    <value>e.g., MyProject</value>
+  </data>
+  <data name="RepoDialog_TypeHeader" xml:space="preserve">
+    <value>Repository Type</value>
+  </data>
+  <data name="RepoDialog_UrlHeader" xml:space="preserve">
+    <value>Repository URL</value>
+  </data>
+  <data name="RepoDialog_UrlPlaceholder" xml:space="preserve">
+    <value>https://github.com/user/repo.git</value>
+  </data>
+  <data name="RepoDialog_UsernameHeader" xml:space="preserve">
+    <value>Username / ID (if authentication required)</value>
+  </data>
+  <data name="RepoDialog_PasswordHeader" xml:space="preserve">
+    <value>Password / Token (stored in plain text)</value>
+  </data>
+  <data name="RepoDialog_EnabledLabel" xml:space="preserve">
+    <value>Enable monitoring</value>
+  </data>
+  <data name="RepoDialog_SaveButton" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="RepoDialog_CancelButton" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="RepoDialog_Error_UrlRequired" xml:space="preserve">
+    <value>Please enter a repository URL.</value>
+  </data>
+
+  <!-- Repository List -->
+  <data name="RepoList_Tooltip_Enabled" xml:space="preserve">
+    <value>Enable/Disable monitoring</value>
+  </data>
+  <data name="RepoList_Tooltip_History" xml:space="preserve">
+    <value>View History</value>
+  </data>
+  <data name="RepoList_Tooltip_Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="RepoList_Tooltip_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="RepoList_Status_NeverChecked" xml:space="preserve">
+    <value>Never checked</value>
+  </data>
+  <data name="RepoList_Status_NotFetched" xml:space="preserve">
+    <value>Not fetched</value>
+  </data>
+  <data name="RepoList_Status_Summary" xml:space="preserve">
+    <value>Latest revision: {0}  |  Last checked: {1}</value>
+  </data>
+  <data name="RepoList_Delete_Title" xml:space="preserve">
+    <value>Delete Repository</value>
+  </data>
+  <data name="RepoList_Delete_Message" xml:space="preserve">
+    <value>Remove "{0}" from the monitoring list?</value>
+  </data>
+  <data name="RepoList_Delete_Button" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+
+  <!-- History Page -->
+  <data name="HistoryPage_Title" xml:space="preserve">
+    <value>Commit / Revision History</value>
+  </data>
+  <data name="HistoryPage_Description" xml:space="preserve">
+    <value>View git log / svn log for repositories.</value>
+  </data>
+  <data name="HistoryPage_BackButton_Tooltip" xml:space="preserve">
+    <value>Back to Settings</value>
+  </data>
+  <data name="HistoryPage_RefreshButton" xml:space="preserve">
+    <value>Fetch Latest Logs</value>
+  </data>
+  <data name="HistoryPage_Refreshing" xml:space="preserve">
+    <value>Fetching...</value>
+  </data>
+  <data name="HistoryPage_Filter_Repository" xml:space="preserve">
+    <value>Repository:</value>
+  </data>
+  <data name="HistoryPage_Filter_AllRepositories" xml:space="preserve">
+    <value>All Repositories</value>
+  </data>
+  <data name="HistoryPage_Filter_Placeholder" xml:space="preserve">
+    <value>Select a repository</value>
+  </data>
+  <data name="HistoryPage_Filter_MaxEntries" xml:space="preserve">
+    <value>Max Entries:</value>
+  </data>
+  <data name="HistoryPage_Error_Title" xml:space="preserve">
+    <value>Log Fetch Error</value>
+  </data>
+  <data name="HistoryPage_Empty_Title" xml:space="preserve">
+    <value>No History</value>
+  </data>
+  <data name="HistoryPage_Empty_Message" xml:space="preserve">
+    <value>No commit history found for the selected repository.</value>
+  </data>
+  <data name="HistoryPage_Author_Unknown" xml:space="preserve">
+    <value>Author Unknown</value>
+  </data>
+  <data name="HistoryPage_Author_Label" xml:space="preserve">
+    <value>Author: {0}</value>
+  </data>
+  <data name="HistoryPage_NoMessage" xml:space="preserve">
+    <value>(No commit message)</value>
+  </data>
+
+  <!-- Tray Menu -->
+  <data name="TrayMenu_OpenSettings" xml:space="preserve">
+    <value>Open Settings</value>
+  </data>
+  <data name="TrayMenu_CheckNow" xml:space="preserve">
+    <value>Check Now</value>
+  </data>
+  <data name="TrayMenu_Exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="TrayMenu_Tooltip" xml:space="preserve">
+    <value>Monitoring repositories</value>
+  </data>
+
+  <!-- Notifications -->
+  <data name="Notification_RepoUpdated_Title" xml:space="preserve">
+    <value>Repository Updated: {0}</value>
+  </data>
+  <data name="Notification_RepoUpdated_Body" xml:space="preserve">
+    <value>New update detected ({0})</value>
+  </data>
+  <data name="Notification_RepoUpdated_Body_Detail" xml:space="preserve">
+    <value>New update detected ({0})</value>
+  </data>
+
+  <!-- Settings -->
+  <data name="Settings_Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Settings_Language_Description" xml:space="preserve">
+    <value>Select the application language. Requires restart to take full effect.</value>
+  </data>
+  <data name="Settings_Language_SystemDefault" xml:space="preserve">
+    <value>System Default</value>
+  </data>
+  <data name="Settings_Language_Japanese" xml:space="preserve">
+    <value>Japanese</value>
+  </data>
+  <data name="Settings_Language_English" xml:space="preserve">
+    <value>English</value>
+  </data>
+</root>

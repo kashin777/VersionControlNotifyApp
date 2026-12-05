@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using VersionControlNotifyApp.Models;
+using VersionControlNotifyApp.Services;
 
 namespace VersionControlNotifyApp;
 
@@ -35,13 +36,19 @@ public sealed class HistoryItemViewModel
 
     public HistoryItemViewModel(VcsLogEntry entry)
     {
+        var loc = App.Current.LocalizationService;
+        
         RepositoryName = entry.RepositoryName;
         TypeText = entry.RepositoryType == RepositoryType.Git ? "GIT" : "SVN";
         Revision = entry.Revision;
         ShortRevision = entry.ShortRevision;
-        AuthorDisplay = string.IsNullOrWhiteSpace(entry.Author) ? "作成者不明" : $"作成者: {entry.Author}";
+        AuthorDisplay = string.IsNullOrWhiteSpace(entry.Author)
+            ? loc.GetString("HistoryPage_Author_Unknown")
+            : loc.GetString("HistoryPage_Author_Label", entry.Author);
         DateDisplay = entry.Date.LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss");
-        Message = string.IsNullOrWhiteSpace(entry.Message) ? "(コミットメッセージなし)" : entry.Message;
+        Message = string.IsNullOrWhiteSpace(entry.Message)
+            ? loc.GetString("HistoryPage_NoMessage")
+            : entry.Message;
     }
 }
 
@@ -62,6 +69,18 @@ public sealed partial class HistoryPage : Page
 
         Loaded += HistoryPage_Loaded;
         Unloaded += HistoryPage_Unloaded;
+        
+        // Subscribe to language changes
+        App.Current.LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
+    }
+
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            UpdateLocalizedStrings();
+            _ = LoadLogsAsync();
+        });
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -86,6 +105,7 @@ public sealed partial class HistoryPage : Page
         LoadRepositoryFilter();
         _isInitializing = false;
 
+        UpdateLocalizedStrings();
         await LoadLogsAsync();
     }
 
@@ -94,12 +114,14 @@ public sealed partial class HistoryPage : Page
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _loadCts = null;
+        App.Current.LocalizationService.LanguageChanged -= LocalizationService_LanguageChanged;
     }
 
     private void LoadRepositoryFilter()
     {
+        var loc = App.Current.LocalizationService;
         _filterItems.Clear();
-        _filterItems.Add(new RepositoryFilterItem(null, "すべてのリポジトリ"));
+        _filterItems.Add(new RepositoryFilterItem(null, loc.GetString("HistoryPage_Filter_AllRepositories")));
 
         foreach (var repo in App.Current.ConfigService.Settings.Repositories)
         {
@@ -119,6 +141,37 @@ public sealed partial class HistoryPage : Page
 
         RepositoryFilterComboBox.SelectedIndex = 0;
         _selectedRepositoryId = null;
+    }
+
+    private void UpdateLocalizedStrings()
+    {
+        var loc = App.Current.LocalizationService;
+        
+        // Header
+        TitleTextBlock.Text = loc.GetString("HistoryPage_Title");
+        DescriptionTextBlock.Text = loc.GetString("HistoryPage_Description");
+        ToolTipService.SetToolTip(BackButton, loc.GetString("HistoryPage_BackButton_Tooltip"));
+        RefreshText.Text = loc.GetString("HistoryPage_RefreshButton");
+        
+        // Filter Bar
+        FilterRepositoryLabel.Text = loc.GetString("HistoryPage_Filter_Repository");
+        FilterMaxEntriesLabel.Text = loc.GetString("HistoryPage_Filter_MaxEntries");
+        RepositoryFilterComboBox.PlaceholderText = loc.GetString("HistoryPage_Filter_Placeholder");
+        
+        ErrorInfoBar.Title = loc.GetString("HistoryPage_Error_Title");
+        EmptyTitleTextBlock.Text = loc.GetString("HistoryPage_Empty_Title");
+        EmptySubtitleTextBlock.Text = loc.GetString("HistoryPage_Empty_Message");
+        
+        bool wasInitializing = _isInitializing;
+        _isInitializing = true;
+        try
+        {
+            LoadRepositoryFilter();
+        }
+        finally
+        {
+            _isInitializing = wasInitializing;
+        }
     }
 
     private async Task LoadLogsAsync()
@@ -205,11 +258,12 @@ public sealed partial class HistoryPage : Page
 
     private void SetLoadingState(bool isLoading)
     {
+        var loc = App.Current.LocalizationService;
         RefreshButton.IsEnabled = !isLoading;
         LoadingRing.IsActive = isLoading;
         LoadingRing.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
         RefreshIcon.Visibility = isLoading ? Visibility.Collapsed : Visibility.Visible;
-        RefreshText.Text = isLoading ? "取得中..." : "最新のログを取得";
+        RefreshText.Text = isLoading ? loc.GetString("HistoryPage_Refreshing") : loc.GetString("HistoryPage_RefreshButton");
 
         if (isLoading)
         {

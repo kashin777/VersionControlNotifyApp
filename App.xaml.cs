@@ -6,6 +6,7 @@ using System.Windows.Input;
 using H.NotifyIcon;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using VersionControlNotifyApp.Models;
 using VersionControlNotifyApp.Services;
 
 namespace VersionControlNotifyApp;
@@ -14,6 +15,9 @@ public partial class App : Application
 {
     private MainWindow? _window;
     private TaskbarIcon? _trayIcon;
+    private MenuFlyoutItem? _openSettingsMenuItem;
+    private MenuFlyoutItem? _checkNowMenuItem;
+    private MenuFlyoutItem? _exitMenuItem;
     private bool _isExiting;
     private Mutex? _singleInstanceMutex;
     private const string MutexName = "Global\\VersionControlNotifyApp_SingleInstance";
@@ -32,12 +36,21 @@ public partial class App : Application
     public VcsService VcsService { get; }
     public NotificationService NotificationService { get; }
     public MonitorService MonitorService { get; }
+    public LocalizationService LocalizationService { get; }
 
     public App()
     {
         InitializeComponent();
 
         ConfigService = new ConfigService();
+        LocalizationService = new LocalizationService();
+        
+        // Apply language from settings
+        if (!string.IsNullOrEmpty(ConfigService.Settings.LanguageCode))
+        {
+            LocalizationService.SetLanguage(ConfigService.Settings.LanguageCode);
+        }
+
         VcsService = new VcsService();
         NotificationService = new NotificationService();
         MonitorService = new MonitorService(ConfigService, VcsService, NotificationService);
@@ -82,24 +95,26 @@ public partial class App : Application
 
     private void InitializeTrayIcon()
     {
-        var openItem = new MenuFlyoutItem { Text = "設定を開く" };
-        openItem.Click += OpenSettingsMenuItem_Click;
+        var loc = LocalizationService;
+        
+        _openSettingsMenuItem = new MenuFlyoutItem { Text = loc.GetString("TrayMenu_OpenSettings") };
+        _openSettingsMenuItem.Click += OpenSettingsMenuItem_Click;
 
-        var checkItem = new MenuFlyoutItem { Text = "今すぐチェック" };
-        checkItem.Click += CheckNowMenuItem_Click;
+        _checkNowMenuItem = new MenuFlyoutItem { Text = loc.GetString("TrayMenu_CheckNow") };
+        _checkNowMenuItem.Click += CheckNowMenuItem_Click;
 
-        var exitItem = new MenuFlyoutItem { Text = "終了" };
-        exitItem.Click += ExitMenuItem_Click;
+        _exitMenuItem = new MenuFlyoutItem { Text = loc.GetString("TrayMenu_Exit") };
+        _exitMenuItem.Click += ExitMenuItem_Click;
 
         var flyout = new MenuFlyout();
-        flyout.Items.Add(openItem);
-        flyout.Items.Add(checkItem);
+        flyout.Items.Add(_openSettingsMenuItem);
+        flyout.Items.Add(_checkNowMenuItem);
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(exitItem);
+        flyout.Items.Add(_exitMenuItem);
 
         _trayIcon = new TaskbarIcon
         {
-            ToolTipText = "VersionControlNotifyApp - リポジトリ監視中",
+            ToolTipText = loc.GetString("TrayMenu_Tooltip"),
             NoLeftClickDelay = true,
             ContextMenuMode = ContextMenuMode.SecondWindow,
             ContextFlyout = flyout,
@@ -113,6 +128,25 @@ public partial class App : Application
         }
 
         _trayIcon.ForceCreate(enablesEfficiencyMode: false);
+        
+        // Subscribe to language changes to update tray icon
+        LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
+    }
+
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e)
+    {
+        if (_trayIcon is not null)
+        {
+            var loc = LocalizationService;
+            _trayIcon.ToolTipText = loc.GetString("TrayMenu_Tooltip");
+            
+            if (_openSettingsMenuItem is not null)
+                _openSettingsMenuItem.Text = loc.GetString("TrayMenu_OpenSettings");
+            if (_checkNowMenuItem is not null)
+                _checkNowMenuItem.Text = loc.GetString("TrayMenu_CheckNow");
+            if (_exitMenuItem is not null)
+                _exitMenuItem.Text = loc.GetString("TrayMenu_Exit");
+        }
     }
 
     public void ShowSettingsWindow()

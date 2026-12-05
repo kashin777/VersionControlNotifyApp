@@ -4,6 +4,7 @@ using H.NotifyIcon;
 using H.NotifyIcon.Core;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
+using VersionControlNotifyApp.Services;
 
 namespace VersionControlNotifyApp.Services;
 
@@ -41,10 +42,11 @@ public class NotificationService
 
     public void ShowRepositoryUpdated(string repositoryName, string revision, string? detail = null)
     {
-        string title = $"リポジトリ更新: {repositoryName}";
+        var loc = App.Current.LocalizationService;
+        string title = loc.GetString("Notification_RepoUpdated_Title", repositoryName);
         string body = string.IsNullOrWhiteSpace(detail)
-            ? $"新しい更新が検出されました ({revision})"
-            : $"新しい更新が検出されました ({detail})";
+            ? loc.GetString("Notification_RepoUpdated_Body", revision)
+            : loc.GetString("Notification_RepoUpdated_Body_Detail", detail);
 
         ShowNotification(title, body);
     }
