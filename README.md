@@ -6,6 +6,9 @@
 
 Git / Subversion (SVN) リポジトリの更新をバックグラウンドで監視し、新しいコミット・リビジョンを検知すると Windows の通知で知らせるデスクトップアプリです。WinUI 3 製で、ウィンドウを閉じてもタスクトレイに常駐して監視を続けます。
 
+![MainPage](./imgs/MainPage.png)
+![HistoryPage](./imgs/HistoryPage.png)
+
 ## 主な機能
 
 - **Git / SVN のマルチリポジトリ監視** — 複数のリポジトリを登録し、一定間隔で最新リビジョンを確認します。
