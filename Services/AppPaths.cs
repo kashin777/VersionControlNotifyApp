@@ -23,17 +23,6 @@ public static class AppPaths
         Directory.CreateDirectory(DataDirectoryPath);
     }
 
-    /// <summary>
-    /// Copies settings files left next to the executable (including the single-file
-    /// extraction directory) to the persistent data directory.
-    /// </summary>
-    public static void MigrateLegacyDataFiles()
-    {
-        MigrateLegacyFile("usersettings.json", SettingsFilePath);
-        MigrateLegacyFile("history.json", HistoryFilePath);
-        MigrateLegacyFile("language.json", LanguageSettingsFilePath);
-    }
-
     private static string ResolveDataDirectory()
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -43,34 +32,6 @@ public static class AppPaths
         }
 
         return Path.Combine(localAppData, AppFolderName);
-    }
-
-    private static void MigrateLegacyFile(string fileName, string destinationPath)
-    {
-        if (File.Exists(destinationPath))
-        {
-            return;
-        }
-
-        try
-        {
-            string? legacyPath = FindLatestLegacyFile(fileName);
-            if (legacyPath is null ||
-                string.Equals(
-                    Path.GetFullPath(legacyPath),
-                    Path.GetFullPath(destinationPath),
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            EnsureDataDirectory();
-            File.Copy(legacyPath, destinationPath);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Failed to migrate {fileName}: {ex.Message}");
-        }
     }
 
     private static string? FindLatestLegacyFile(string fileName)

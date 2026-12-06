@@ -42,8 +42,6 @@ public partial class App : Application
     {
         InitializeComponent();
 
-        AppPaths.MigrateLegacyDataFiles();
-
         ConfigService = new ConfigService();
         LocalizationService = new LocalizationService();
         

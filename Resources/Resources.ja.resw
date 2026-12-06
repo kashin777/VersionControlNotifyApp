@@ -42,6 +42,9 @@
   <data name="MainPage_Footer_Note" xml:space="preserve">
     <value>※ このウィンドウを閉じても、アプリはタスクトレイに常駐しバックグラウンドで監視を継続します。</value>
   </data>
+  <data name="MainPage_ReorderHint" xml:space="preserve">
+    <value>ドラッグ＆ドロップで並べ替え</value>
+  </data>
 
   <!-- Repository Dialog -->
   <data name="RepoDialog_AddTitle" xml:space="preserve">
@@ -99,6 +102,9 @@
   </data>
   <data name="RepoList_Tooltip_Delete" xml:space="preserve">
     <value>削除</value>
+  </data>
+  <data name="RepoList_Tooltip_Reorder" xml:space="preserve">
+    <value>ドラッグして並べ替え</value>
   </data>
   <data name="RepoList_Status_NeverChecked" xml:space="preserve">
     <value>未チェック</value>

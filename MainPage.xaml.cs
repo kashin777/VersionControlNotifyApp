@@ -23,6 +23,7 @@ public sealed class RepositoryItemViewModel
     public string HistoryTooltip { get; }
     public string EditTooltip { get; }
     public string DeleteTooltip { get; }
+    public string ReorderTooltip { get; }
 
     public RepositoryItemViewModel(RepositoryConfig config)
     {
@@ -55,6 +56,7 @@ public sealed class RepositoryItemViewModel
         HistoryTooltip = loc.GetString("RepoList_Tooltip_History");
         EditTooltip = loc.GetString("RepoList_Tooltip_Edit");
         DeleteTooltip = loc.GetString("RepoList_Tooltip_Delete");
+        ReorderTooltip = loc.GetString("RepoList_Tooltip_Reorder");
     }
 }
 
@@ -150,6 +152,7 @@ public sealed partial class MainPage : Page
         EmptyStateTitleTextBlock.Text = loc.GetString("MainPage_EmptyState_Title");
         EmptyStateDescriptionTextBlock.Text = loc.GetString("MainPage_EmptyState_Description");
         FooterNoteTextBlock.Text = loc.GetString("MainPage_Footer_Note");
+        ReorderHintTextBlock.Text = loc.GetString("MainPage_ReorderHint");
         ToolTipService.SetToolTip(LanguageComboBox, loc.GetString("Settings_Language_Description"));
         InitializeLanguageComboBox();
         
@@ -259,6 +262,30 @@ public sealed partial class MainPage : Page
         {
             window.MainFrame.Navigate(typeof(HistoryPage), repositoryId);
         }
+    }
+
+    private void RepositoryListView_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        // ドロップがキャンセルされた場合もここへ来るが、その場合は順序が変わらないため
+        // 下の SequenceEqual で何もせずに終了する。
+        var repositories = App.Current.ConfigService.Settings.Repositories;
+        var ordered = _items
+            .Select(item => repositories.FirstOrDefault(r => r.Id == item.Id))
+            .Where(repo => repo is not null)
+            .Cast<RepositoryConfig>()
+            .ToList();
+
+        // 万一リストに表示されていないリポジトリがあっても失わないように末尾へ残す
+        ordered.AddRange(repositories.Where(repo => !ordered.Contains(repo)));
+
+        if (ordered.SequenceEqual(repositories))
+        {
+            return;
+        }
+
+        repositories.Clear();
+        repositories.AddRange(ordered);
+        App.Current.ConfigService.SaveSettings();
     }
 
     private void RepositoryEnabledCheckBox_Click(object sender, RoutedEventArgs e)

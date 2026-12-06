@@ -42,6 +42,9 @@
   <data name="MainPage_Footer_Note" xml:space="preserve">
     <value>Closing this window keeps the app running in the system tray, monitoring in the background.</value>
   </data>
+  <data name="MainPage_ReorderHint" xml:space="preserve">
+    <value>Drag and drop to reorder repositories</value>
+  </data>
 
   <!-- Repository Dialog -->
   <data name="RepoDialog_AddTitle" xml:space="preserve">
@@ -99,6 +102,9 @@
   </data>
   <data name="RepoList_Tooltip_Delete" xml:space="preserve">
     <value>Delete</value>
+  </data>
+  <data name="RepoList_Tooltip_Reorder" xml:space="preserve">
+    <value>Drag to reorder</value>
   </data>
   <data name="RepoList_Status_NeverChecked" xml:space="preserve">
     <value>Never checked</value>

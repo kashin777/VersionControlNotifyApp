@@ -11,14 +11,14 @@
 
   <Identity
     Name="0F85FC37-15F2-4D88-B2FE-F9C58A42C10B"
-    Publisher="CN=AppPublisher"
+    Publisher="CN=Kashin777"
     Version="1.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="0F85FC37-15F2-4D88-B2FE-F9C58A42C10B" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
     <DisplayName>VersionControlNotifyApp</DisplayName>
-    <PublisherDisplayName>AppPublisher</PublisherDisplayName>
+    <PublisherDisplayName>Kashin777</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:PackageIntegrity>
       <uap10:Content Enforcement="on"/>

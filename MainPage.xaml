@@ -96,6 +96,14 @@
                     ValueChanged="IntervalNumberBox_ValueChanged" />
 
                 <TextBlock
+                    x:Name="ReorderHintTextBlock"
+                    Grid.Column="2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}" />
+
+                <TextBlock
                     x:Name="StatusTextBlock"
                     Grid.Column="3"
                     VerticalAlignment="Center"
@@ -115,6 +123,10 @@
                 <ListView
                     x:Name="RepositoryListView"
                     SelectionMode="None"
+                    CanDragItems="True"
+                    CanReorderItems="True"
+                    AllowDrop="True"
+                    DragItemsCompleted="RepositoryListView_DragItemsCompleted"
                     Padding="8">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:RepositoryItemViewModel">
@@ -122,12 +134,22 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
-                                <CheckBox
+                                <FontIcon
                                     Grid.Column="0"
+                                    Glyph="&#xE76F;"
+                                    FontSize="14"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    AutomationProperties.Name="{x:Bind ReorderTooltip}"
+                                    ToolTipService.ToolTip="{x:Bind ReorderTooltip}" />
+
+                                <CheckBox
+                                    Grid.Column="1"
                                     IsChecked="{x:Bind IsEnabled}"
                                     Tag="{x:Bind Id}"
                                     Click="RepositoryEnabledCheckBox_Click"
@@ -136,7 +158,7 @@
                                     ToolTipService.ToolTip="{x:Bind EnableTooltip}" />
 
                                 <Border
-                                    Grid.Column="1"
+                                    Grid.Column="2"
                                     Padding="8,4"
                                     CornerRadius="4"
                                     VerticalAlignment="Center"
@@ -148,7 +170,7 @@
                                         FontWeight="SemiBold" />
                                 </Border>
 
-                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="3" Spacing="2" VerticalAlignment="Center">
                                     <TextBlock
                                         Text="{x:Bind DisplayName}"
                                         Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -171,7 +193,7 @@
                                         TextWrapping="Wrap" />
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                     <Button
                                         Tag="{x:Bind Id}"
                                         Click="RepositoryOpenButton_Click"
