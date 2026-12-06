@@ -13,10 +13,12 @@ public class MonitorService : IDisposable
     private readonly VcsService _vcsService;
     private readonly NotificationService _notificationService;
     private readonly SemaphoreSlim _checkLock = new(1, 1);
+    private readonly object _loopLock = new();
 
     private CancellationTokenSource? _cts;
     private Task? _loopTask;
     private bool _isChecking;
+    private bool _disposed;
 
     public bool IsChecking => _isChecking;
     public DateTime? LastRunAt { get; private set; }
@@ -36,30 +38,69 @@ public class MonitorService : IDisposable
 
     public void Start()
     {
-        if (_loopTask is not null && !_loopTask.IsCompleted)
+        lock (_loopLock)
         {
-            return;
-        }
+            if (_disposed)
+            {
+                return;
+            }
 
-        _cts = new CancellationTokenSource();
-        _loopTask = RunLoopAsync(_cts.Token);
+            // Always replace the previous loop. The old task may still be
+            // unwinding from cancellation, so never use its completion state
+            // to decide whether a new loop should be started.
+            StopLoopCore();
+
+            var cts = new CancellationTokenSource();
+            _cts = cts;
+            _loopTask = Task.Run(() => RunLoopAsync(cts.Token));
+        }
     }
 
     public void Stop()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
+        lock (_loopLock)
+        {
+            StopLoopCore();
+        }
+    }
+
+    private void StopLoopCore()
+    {
+        var cts = _cts;
+        var task = _loopTask;
         _cts = null;
+        _loopTask = null;
+
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already disposed by a previous stop.
+        }
+
+        if (task is null || task.IsCompleted)
+        {
+            cts.Dispose();
+        }
+        else
+        {
+            // Dispose only after the loop has actually exited so the running
+            // loop never observes a disposed token.
+            _ = task.ContinueWith(_ => cts.Dispose(), TaskScheduler.Default);
+        }
     }
 
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
         // Restart loop to apply updated interval immediately
-        if (_cts is not null)
-        {
-            Stop();
-            Start();
-        }
+        Start();
     }
 
     private async Task RunLoopAsync(CancellationToken token)
@@ -68,18 +109,37 @@ public class MonitorService : IDisposable
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(3), token);
-            await CheckAllNowAsync(token);
-
-            while (!token.IsCancellationRequested)
-            {
-                int intervalMinutes = Math.Max(1, _configService.Settings.CheckIntervalMinutes);
-                await Task.Delay(TimeSpan.FromMinutes(intervalMinutes), token);
-                await CheckAllNowAsync(token);
-            }
         }
         catch (OperationCanceledException)
         {
-            // Expected on stop/restart
+            return;
+        }
+
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                await CheckAllNowAsync(token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                // A single failed check must not kill the monitoring loop.
+                System.Diagnostics.Debug.WriteLine($"Monitor loop error: {ex}");
+            }
+
+            try
+            {
+                int intervalMinutes = Math.Max(1, _configService.Settings.CheckIntervalMinutes);
+                await Task.Delay(TimeSpan.FromMinutes(intervalMinutes), token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
         }
     }
 
@@ -208,7 +268,11 @@ public class MonitorService : IDisposable
     public void Dispose()
     {
         _configService.SettingsChanged -= OnSettingsChanged;
-        Stop();
+        lock (_loopLock)
+        {
+            _disposed = true;
+            StopLoopCore();
+        }
         _checkLock.Dispose();
     }
 }
