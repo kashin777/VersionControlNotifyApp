@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows.Input;
 using H.NotifyIcon;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using VersionControlNotifyApp.Models;
@@ -19,6 +20,7 @@ public partial class App : Application
     private MenuFlyoutItem? _checkNowMenuItem;
     private MenuFlyoutItem? _exitMenuItem;
     private bool _isExiting;
+    private DispatcherQueue? _dispatcherQueue;
     private Mutex? _singleInstanceMutex;
     private const string MutexName = "Global\\VersionControlNotifyApp_SingleInstance";
 
@@ -71,9 +73,10 @@ public partial class App : Application
             return;
         }
 
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        NotificationService.NotificationClicked += OnNotificationClicked;
         InitializeTrayIcon();
         NotificationService.Initialize(_trayIcon);
-        NotificationService.NotificationClicked += OnNotificationClicked;
         MonitorService.Start();
     }
 
@@ -84,13 +87,22 @@ public partial class App : Application
         // clicking the tray icon or the existing window being visible.
     }
 
-    private void OnNotificationClicked(object? sender, EventArgs e)
+    private void OnNotificationClicked(object? sender, NotificationClickedEventArgs e)
     {
-        ShowSettingsWindow();
-        if (_window is MainWindow window)
+        string? repositoryId = e.RepositoryId;
+        void OpenHistory()
         {
-            window.MainFrame.Navigate(typeof(HistoryPage));
+            ShowSettingsWindow();
+            if (_window is MainWindow window)
+            {
+                window.MainFrame.Navigate(typeof(HistoryPage), repositoryId);
+            }
         }
+
+        if (_dispatcherQueue?.HasThreadAccess == true)
+            OpenHistory();
+        else
+            _dispatcherQueue?.TryEnqueue(() => OpenHistory());
     }
 
     private void InitializeTrayIcon()

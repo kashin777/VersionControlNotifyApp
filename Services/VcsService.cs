@@ -34,7 +34,7 @@ public class VcsService
 
             return config.Type switch
             {
-                RepositoryType.Git => GetGitLatestRevision(config),
+                RepositoryType.Git => GetGitLatestRevision(config, cancellationToken),
                 RepositoryType.Svn => GetSvnLatestRevision(config),
                 _ => throw new NotSupportedException($"Unsupported repository type: {config.Type}")
             };
@@ -102,6 +102,56 @@ public class VcsService
         Directory.Delete(directoryPath, recursive: true);
     }
 
+    // Windows Schannel reports a combination of CERT_TRUST_IS_OFFLINE_REVOCATION
+    // and CERT_TRUST_REVOCATION_STATUS_UNKNOWN (0x01000040) when the CRL/OCSP
+    // endpoint cannot be reached. libgit2 does not handle the combined value and
+    // surfaces it as "unknown certificate lookup failure: 16777280".
+    private const string OfflineRevocationErrorCode = "16777280";
+
+    private static bool IsTransientCertificateLookupFailure(Exception exception)
+    {
+        if (exception is not LibGit2SharpException)
+        {
+            return false;
+        }
+
+        string message = exception.Message;
+        if (message.Contains(OfflineRevocationErrorCode, StringComparison.Ordinal) &&
+            message.Contains("certificate", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return message.Contains("certificate revocation is offline", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("certificate revocation status could not be verified", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static T ExecuteGitOperationWithRetry<T>(
+        Func<T> operation,
+        CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 3;
+
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return operation();
+            }
+            catch (Exception ex) when (attempt < maxAttempts && IsTransientCertificateLookupFailure(ex))
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"Transient certificate lookup failure (attempt {attempt}/{maxAttempts}): {ex.Message}");
+
+                TimeSpan delay = attempt == 1 ? TimeSpan.FromSeconds(2) : TimeSpan.FromSeconds(5);
+                if (cancellationToken.WaitHandle.WaitOne(delay))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+            }
+        }
+    }
+
     private static CredentialsHandler? CreateGitCredentialsHandler(RepositoryConfig config)
     {
         if (string.IsNullOrWhiteSpace(config.Username))
@@ -116,7 +166,7 @@ public class VcsService
         };
     }
 
-    private static VcsCheckResult GetGitLatestRevision(RepositoryConfig config)
+    private static VcsCheckResult GetGitLatestRevision(RepositoryConfig config, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(config.Url))
         {
@@ -124,9 +174,11 @@ public class VcsService
         }
 
         var credentialsHandler = CreateGitCredentialsHandler(config);
-        IEnumerable<Reference> references = credentialsHandler is not null
-            ? Repository.ListRemoteReferences(config.Url, credentialsHandler)
-            : Repository.ListRemoteReferences(config.Url);
+        IEnumerable<Reference> references = ExecuteGitOperationWithRetry(
+            () => credentialsHandler is not null
+                ? Repository.ListRemoteReferences(config.Url, credentialsHandler)
+                : Repository.ListRemoteReferences(config.Url),
+            cancellationToken);
 
         var refList = references.ToList();
         var headRef = refList.FirstOrDefault(r => string.Equals(r.CanonicalName, "HEAD", StringComparison.OrdinalIgnoreCase));
@@ -195,7 +247,19 @@ public class VcsService
                 cloneOptions.FetchOptions.CredentialsProvider = credentialsHandler;
             }
 
-            Repository.Clone(config.Url, repoCachePath, cloneOptions);
+            ExecuteGitOperationWithRetry(
+                () =>
+                {
+                    // A failed clone can leave a partial cache behind; start clean on retry.
+                    if (Directory.Exists(repoCachePath))
+                    {
+                        DeleteGitCacheDirectory(repoCachePath);
+                    }
+
+                    Repository.Clone(config.Url, repoCachePath, cloneOptions);
+                    return true;
+                },
+                cancellationToken);
         }
         else
         {
@@ -216,7 +280,13 @@ public class VcsService
                 }
 
                 var fetchRefSpecs = new[] { "+refs/heads/*:refs/heads/*" };
-                Commands.Fetch(repoForFetch, remote.Name, fetchRefSpecs, fetchOptions, null);
+                ExecuteGitOperationWithRetry(
+                    () =>
+                    {
+                        Commands.Fetch(repoForFetch, remote.Name, fetchRefSpecs, fetchOptions, null);
+                        return true;
+                    },
+                    cancellationToken);
             }
         }
 

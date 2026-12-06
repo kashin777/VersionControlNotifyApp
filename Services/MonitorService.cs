@@ -187,6 +187,7 @@ public class MonitorService : IDisposable
                         isNewRevision = true;
 
                         _notificationService.ShowRepositoryUpdated(
+                            repo.Id,
                             string.IsNullOrWhiteSpace(repo.Name) ? repo.Url : repo.Name,
                             result.LatestRevision,
                             result.DetailMessage);
