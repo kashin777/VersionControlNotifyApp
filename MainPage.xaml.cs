@@ -1,7 +1,5 @@
 using System;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -238,7 +236,7 @@ public sealed partial class MainPage : Page
             return;
         }
 
-        if (TryOpenRepositoryLocation(repo.Url))
+        if (RepositoryLauncher.TryOpen(repo.Url))
         {
             return;
         }
@@ -253,73 +251,6 @@ public sealed partial class MainPage : Page
         };
 
         await dialog.ShowAsync();
-    }
-
-    private static bool TryOpenRepositoryLocation(string location)
-    {
-        if (string.IsNullOrWhiteSpace(location))
-        {
-            return false;
-        }
-
-        string target = location.Trim().Trim('"');
-
-        try
-        {
-            if (Uri.TryCreate(target, UriKind.Absolute, out var uri))
-            {
-                if (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-                {
-                    Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-                    return true;
-                }
-
-                if (uri.IsFile)
-                {
-                    return TryOpenLocalPath(uri.LocalPath);
-                }
-            }
-
-            return TryOpenLocalPath(target);
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    private static bool TryOpenLocalPath(string path)
-    {
-        string expandedPath = Environment.ExpandEnvironmentVariables(path);
-        if (string.IsNullOrWhiteSpace(expandedPath))
-        {
-            return false;
-        }
-
-        try
-        {
-            if (Directory.Exists(expandedPath))
-            {
-                var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-                startInfo.ArgumentList.Add(expandedPath);
-                Process.Start(startInfo);
-                return true;
-            }
-
-            if (File.Exists(expandedPath))
-            {
-                var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-                startInfo.ArgumentList.Add($"/select,{expandedPath}");
-                Process.Start(startInfo);
-                return true;
-            }
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-
-        return false;
     }
 
     private void NavigateToHistoryPage(string? repositoryId)
