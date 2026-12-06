@@ -45,6 +45,18 @@
   <data name="MainPage_ReorderHint" xml:space="preserve">
     <value>Drag and drop to reorder repositories</value>
   </data>
+  <data name="MainPage_ExcludeSettings" xml:space="preserve">
+    <value>Exclude Rules</value>
+  </data>
+  <data name="MainPage_ExcludeSettings_Count" xml:space="preserve">
+    <value>Exclude Rules ({0})</value>
+  </data>
+  <data name="MainPage_KeepNotifications" xml:space="preserve">
+    <value>Keep notifications in Notification Center</value>
+  </data>
+  <data name="MainPage_KeepNotifications_Tooltip" xml:space="preserve">
+    <value>When unchecked, notifications automatically disappear from Notification Center shortly after appearing.</value>
+  </data>
 
   <!-- Repository Dialog -->
   <data name="RepoDialog_AddTitle" xml:space="preserve">
@@ -114,6 +126,9 @@
   </data>
   <data name="RepoList_Status_Summary" xml:space="preserve">
     <value>Latest revision: {0}  |  Last checked: {1}</value>
+  </data>
+  <data name="RepoList_Status_CommitMessage" xml:space="preserve">
+    <value>Commit message: {0}</value>
   </data>
   <data name="RepoList_Delete_Title" xml:space="preserve">
     <value>Delete Repository</value>
@@ -224,5 +239,25 @@
   </data>
   <data name="Settings_Language_English" xml:space="preserve">
     <value>English</value>
+  </data>
+
+  <!-- Exclude Dialog -->
+  <data name="ExcludeDialog_Title" xml:space="preserve">
+    <value>Global Exclude Rules</value>
+  </data>
+  <data name="ExcludeDialog_Description" xml:space="preserve">
+    <value>Commits matching these rules will not trigger desktop notifications. Applied to all repositories.</value>
+  </data>
+  <data name="ExcludeDialog_UserIdsHeader" xml:space="preserve">
+    <value>Excluded User IDs (one per line, exact match, case-insensitive)</value>
+  </data>
+  <data name="ExcludeDialog_UserIdsPlaceholder" xml:space="preserve">
+    <value>e.g., dependabot[bot]</value>
+  </data>
+  <data name="ExcludeDialog_MessagesHeader" xml:space="preserve">
+    <value>Excluded Commit Messages (one per line, partial match, case-insensitive)</value>
+  </data>
+  <data name="ExcludeDialog_MessagesPlaceholder" xml:space="preserve">
+    <value>e.g., [skip ci]</value>
   </data>
 </root>

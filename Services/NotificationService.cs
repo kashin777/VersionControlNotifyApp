@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using H.NotifyIcon;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
@@ -46,13 +47,24 @@ public class NotificationService
         _trayIcon = trayIcon;
     }
 
-    public void ShowRepositoryUpdated(string repositoryId, string repositoryName, string revision, string? detail = null)
+    public void ShowRepositoryUpdated(
+        string repositoryId,
+        string repositoryName,
+        string shortRevision,
+        string? commitMessage = null)
     {
         var loc = App.Current.LocalizationService;
         string title = loc.GetString("Notification_RepoUpdated_Title", repositoryName);
-        string body = string.IsNullOrWhiteSpace(detail)
-            ? loc.GetString("Notification_RepoUpdated_Body", revision)
-            : loc.GetString("Notification_RepoUpdated_Body_Detail", detail);
+
+        string firstLine = string.IsNullOrWhiteSpace(commitMessage)
+            ? string.Empty
+            : commitMessage.Trim()
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault() ?? string.Empty;
+
+        string body = string.IsNullOrWhiteSpace(firstLine)
+            ? $"({shortRevision})"
+            : $"{firstLine} ({shortRevision})";
 
         ShowNotification(title, body, repositoryId);
     }
@@ -78,7 +90,13 @@ public class NotificationService
                     builder.SetAppLogoOverride(new Uri(iconPath), AppNotificationImageCrop.Default);
                 }
 
-                AppNotificationManager.Default.Show(builder.BuildNotification());
+                var notification = builder.BuildNotification();
+                if (!App.Current.ConfigService.Settings.KeepNotificationsInActionCenter)
+                {
+                    notification.Expiration = DateTimeOffset.Now.AddSeconds(10);
+                }
+
+                AppNotificationManager.Default.Show(notification);
                 return;
             }
             catch (Exception ex)

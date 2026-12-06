@@ -16,6 +16,9 @@ public sealed class RepositoryItemViewModel
     public string TypeText { get; }
     public bool IsEnabled { get; }
     public string StatusSummary { get; }
+    public string CommitMessage { get; }
+    public string FullCommitMessage { get; }
+    public Visibility CommitMessageVisibility { get; }
     public string LastError { get; }
     public Visibility ErrorVisibility { get; }
     public string EnableTooltip { get; }
@@ -46,6 +49,22 @@ public sealed class RepositoryItemViewModel
             : loc.GetString("RepoList_Status_NeverChecked");
 
         StatusSummary = loc.GetString("RepoList_Status_Summary", rev, checkedAt);
+        if (string.IsNullOrWhiteSpace(config.LastCheckedCommitMessage))
+        {
+            CommitMessage = string.Empty;
+            FullCommitMessage = string.Empty;
+            CommitMessageVisibility = Visibility.Collapsed;
+        }
+        else
+        {
+            FullCommitMessage = config.LastCheckedCommitMessage.Trim();
+            string firstLine = FullCommitMessage
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault() ?? FullCommitMessage;
+            CommitMessage = loc.GetString("RepoList_Status_CommitMessage", firstLine);
+            CommitMessageVisibility = Visibility.Visible;
+        }
+
         LastError = config.LastError ?? string.Empty;
         ErrorVisibility = string.IsNullOrWhiteSpace(config.LastError)
             ? Visibility.Collapsed
@@ -153,7 +172,10 @@ public sealed partial class MainPage : Page
         EmptyStateDescriptionTextBlock.Text = loc.GetString("MainPage_EmptyState_Description");
         FooterNoteTextBlock.Text = loc.GetString("MainPage_Footer_Note");
         ReorderHintTextBlock.Text = loc.GetString("MainPage_ReorderHint");
+        KeepNotificationsCheckBox.Content = loc.GetString("MainPage_KeepNotifications");
+        ToolTipService.SetToolTip(KeepNotificationsCheckBox, loc.GetString("MainPage_KeepNotifications_Tooltip"));
         ToolTipService.SetToolTip(LanguageComboBox, loc.GetString("Settings_Language_Description"));
+        UpdateExcludeButtonText();
         InitializeLanguageComboBox();
         
         UpdateMonitorStatus();
@@ -164,6 +186,7 @@ public sealed partial class MainPage : Page
     {
         _isInitializing = true;
         IntervalNumberBox.Value = Math.Max(1, App.Current.ConfigService.Settings.CheckIntervalMinutes);
+        KeepNotificationsCheckBox.IsChecked = App.Current.ConfigService.Settings.KeepNotificationsInActionCenter;
         _isInitializing = false;
 
         RefreshRepositoryList();
@@ -198,6 +221,21 @@ public sealed partial class MainPage : Page
                 : loc.GetString("MainPage_Status_Idle"));
     }
 
+    private void KeepNotificationsCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        bool keep = KeepNotificationsCheckBox.IsChecked ?? true;
+        if (App.Current.ConfigService.Settings.KeepNotificationsInActionCenter != keep)
+        {
+            App.Current.ConfigService.Settings.KeepNotificationsInActionCenter = keep;
+            App.Current.ConfigService.SaveSettings();
+        }
+    }
+
     private void IntervalNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (_isInitializing || double.IsNaN(args.NewValue))
@@ -211,6 +249,89 @@ public sealed partial class MainPage : Page
             App.Current.ConfigService.Settings.CheckIntervalMinutes = minutes;
             App.Current.ConfigService.SaveSettings();
         }
+    }
+
+    private void UpdateExcludeButtonText()
+    {
+        var loc = App.Current.LocalizationService;
+        var settings = App.Current.ConfigService.Settings;
+        int count = settings.ExcludedUserIds.Count + settings.ExcludedCommitMessages.Count;
+        ExcludeSettingsText.Text = count > 0
+            ? loc.GetString("MainPage_ExcludeSettings_Count", count)
+            : loc.GetString("MainPage_ExcludeSettings");
+        ToolTipService.SetToolTip(ExcludeSettingsButton, loc.GetString("ExcludeDialog_Description"));
+    }
+
+    private async void ExcludeSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var loc = App.Current.LocalizationService;
+        var settings = App.Current.ConfigService.Settings;
+
+        var descriptionText = new TextBlock
+        {
+            Text = loc.GetString("ExcludeDialog_Description"),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+        };
+
+        var userIdsBox = new TextBox
+        {
+            Header = loc.GetString("ExcludeDialog_UserIdsHeader"),
+            PlaceholderText = loc.GetString("ExcludeDialog_UserIdsPlaceholder"),
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 90,
+            MaxHeight = 160,
+            Text = string.Join(Environment.NewLine, settings.ExcludedUserIds)
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(userIdsBox, ScrollBarVisibility.Auto);
+
+        var messagesBox = new TextBox
+        {
+            Header = loc.GetString("ExcludeDialog_MessagesHeader"),
+            PlaceholderText = loc.GetString("ExcludeDialog_MessagesPlaceholder"),
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 90,
+            MaxHeight = 160,
+            Text = string.Join(Environment.NewLine, settings.ExcludedCommitMessages)
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(messagesBox, ScrollBarVisibility.Auto);
+
+        var panel = new StackPanel { Spacing = 12, MinWidth = 420 };
+        panel.Children.Add(descriptionText);
+        panel.Children.Add(userIdsBox);
+        panel.Children.Add(messagesBox);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = loc.GetString("ExcludeDialog_Title"),
+            Content = panel,
+            PrimaryButtonText = loc.GetString("RepoDialog_SaveButton"),
+            CloseButtonText = loc.GetString("RepoDialog_CancelButton"),
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        settings.ExcludedUserIds = ParseLines(userIdsBox.Text);
+        settings.ExcludedCommitMessages = ParseLines(messagesBox.Text);
+        App.Current.ConfigService.SaveSettings();
+        UpdateExcludeButtonText();
+    }
+
+    private static System.Collections.Generic.List<string> ParseLines(string text)
+    {
+        return text
+            .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(line => !string.IsNullOrWhiteSpace(line))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private async void CheckNowButton_Click(object sender, RoutedEventArgs e)
@@ -453,6 +574,7 @@ public sealed partial class MainPage : Page
         if (urlChanged)
         {
             target.LastCheckedRevision = string.Empty;
+            target.LastCheckedCommitMessage = string.Empty;
             target.LastCheckedAt = null;
             target.LastError = null;
         }

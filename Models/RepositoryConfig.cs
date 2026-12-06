@@ -18,6 +18,7 @@ public class RepositoryConfig
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string LastCheckedRevision { get; set; } = string.Empty;
+    public string LastCheckedCommitMessage { get; set; } = string.Empty;
     public bool IsEnabled { get; set; } = true;
     public DateTime? LastCheckedAt { get; set; }
 

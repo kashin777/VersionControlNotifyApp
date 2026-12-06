@@ -72,8 +72,13 @@
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1">
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="16" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -81,6 +86,7 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBlock x:Name="CheckIntervalLabel"
+                    Grid.Row="0"
                     Grid.Column="0"
                     Text="チェック間隔（分）:"
                     VerticalAlignment="Center"
@@ -88,6 +94,7 @@
 
                 <NumberBox
                     x:Name="IntervalNumberBox"
+                    Grid.Row="0"
                     Grid.Column="1"
                     Width="140"
                     Minimum="1"
@@ -95,9 +102,22 @@
                     SpinButtonPlacementMode="Inline"
                     ValueChanged="IntervalNumberBox_ValueChanged" />
 
+                <Button
+                    x:Name="ExcludeSettingsButton"
+                    Grid.Row="0"
+                    Grid.Column="2"
+                    Click="ExcludeSettingsButton_Click"
+                    VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE71C;" FontSize="14" />
+                        <TextBlock x:Name="ExcludeSettingsText" Text="除外条件" />
+                    </StackPanel>
+                </Button>
+
                 <TextBlock
                     x:Name="ReorderHintTextBlock"
-                    Grid.Column="2"
+                    Grid.Row="0"
+                    Grid.Column="3"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -105,10 +125,19 @@
 
                 <TextBlock
                     x:Name="StatusTextBlock"
-                    Grid.Column="3"
+                    Grid.Row="0"
+                    Grid.Column="4"
                     VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}" />
+
+                <CheckBox
+                    x:Name="KeepNotificationsCheckBox"
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="5"
+                    Content="通知領域に通知を残す"
+                    Click="KeepNotificationsCheckBox_Click" />
             </Grid>
         </Border>
 
@@ -185,6 +214,13 @@
                                         Style="{StaticResource CaptionTextBlockStyle}"
                                         Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                         TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Text="{x:Bind CommitMessage}"
+                                        Visibility="{x:Bind CommitMessageVisibility}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTipService.ToolTip="{x:Bind FullCommitMessage}" />
                                     <TextBlock
                                         Text="{x:Bind LastError}"
                                         Visibility="{x:Bind ErrorVisibility}"

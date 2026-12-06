@@ -45,6 +45,18 @@
   <data name="MainPage_ReorderHint" xml:space="preserve">
     <value>ドラッグ＆ドロップで並べ替え</value>
   </data>
+  <data name="MainPage_ExcludeSettings" xml:space="preserve">
+    <value>除外条件</value>
+  </data>
+  <data name="MainPage_ExcludeSettings_Count" xml:space="preserve">
+    <value>除外条件 ({0})</value>
+  </data>
+  <data name="MainPage_KeepNotifications" xml:space="preserve">
+    <value>通知領域に通知を残す</value>
+  </data>
+  <data name="MainPage_KeepNotifications_Tooltip" xml:space="preserve">
+    <value>オフにすると、通知バナーの表示後まもなく通知領域（アクションセンター）から自動的に削除されます。</value>
+  </data>
 
   <!-- Repository Dialog -->
   <data name="RepoDialog_AddTitle" xml:space="preserve">
@@ -114,6 +126,9 @@
   </data>
   <data name="RepoList_Status_Summary" xml:space="preserve">
     <value>最新リビジョン: {0}  |  最終確認: {1}</value>
+  </data>
+  <data name="RepoList_Status_CommitMessage" xml:space="preserve">
+    <value>コミットメッセージ: {0}</value>
   </data>
   <data name="RepoList_Delete_Title" xml:space="preserve">
     <value>リポジトリの削除</value>
@@ -224,5 +239,25 @@
   </data>
   <data name="Settings_Language_English" xml:space="preserve">
     <value>English</value>
+  </data>
+
+  <!-- Exclude Dialog -->
+  <data name="ExcludeDialog_Title" xml:space="preserve">
+    <value>除外条件の設定（全リポジトリ共通）</value>
+  </data>
+  <data name="ExcludeDialog_Description" xml:space="preserve">
+    <value>以下の条件に一致するコミットは、すべてのリポジトリで通知から除外されます。</value>
+  </data>
+  <data name="ExcludeDialog_UserIdsHeader" xml:space="preserve">
+    <value>除外するユーザーID（1行に1つ、完全一致・大文字小文字を区別しない）</value>
+  </data>
+  <data name="ExcludeDialog_UserIdsPlaceholder" xml:space="preserve">
+    <value>例: dependabot[bot]</value>
+  </data>
+  <data name="ExcludeDialog_MessagesHeader" xml:space="preserve">
+    <value>除外するコミットメッセージ（1行に1つ、部分一致・大文字小文字を区別しない）</value>
+  </data>
+  <data name="ExcludeDialog_MessagesPlaceholder" xml:space="preserve">
+    <value>例: [skip ci]</value>
   </data>
 </root>

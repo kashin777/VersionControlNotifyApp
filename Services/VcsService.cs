@@ -16,7 +16,12 @@ using VersionControlNotifyApp.Models;
 
 namespace VersionControlNotifyApp.Services;
 
-public record VcsCheckResult(string LatestRevision, string? DetailMessage = null);
+public record VcsCheckResult(
+    string LatestRevision,
+    string? DetailMessage = null,
+    string? CommitMessage = null,
+    string? Author = null,
+    string? AuthorEmail = null);
 
 public class VcsService
 {
@@ -193,7 +198,55 @@ public class VcsService
 
         string revision = targetRef.TargetIdentifier;
         string shortHash = revision.Length > 7 ? revision[..7] : revision;
-        return new VcsCheckResult(revision, $"Commit: {shortHash}");
+
+        if (string.Equals(config.LastCheckedRevision, revision, StringComparison.Ordinal) &&
+            !string.IsNullOrEmpty(config.LastCheckedCommitMessage))
+        {
+            return new VcsCheckResult(revision, $"Commit: {shortHash}", config.LastCheckedCommitMessage);
+        }
+
+        string? commitMessage = null;
+        string? author = null;
+        string? authorEmail = null;
+
+        try
+        {
+            string repoCachePath = GetGitCachePath(config.Id);
+            var cacheLock = GitCacheLocks.GetOrAdd(repoCachePath, static _ => new SemaphoreSlim(1, 1));
+            cacheLock.Wait(cancellationToken);
+            try
+            {
+                EnsureGitCacheUpdated(config, repoCachePath, cancellationToken);
+                using var repo = new Repository(repoCachePath);
+                var commit = repo.Lookup<Commit>(revision);
+                if (commit is not null)
+                {
+                    commitMessage = commit.Message.TrimEnd();
+                    author = commit.Author.Name;
+                    authorEmail = commit.Author.Email;
+                }
+            }
+            finally
+            {
+                cacheLock.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to fetch Git commit metadata for {config.Url}: {ex.Message}");
+        }
+
+        return new VcsCheckResult(revision, $"Commit: {shortHash}", commitMessage, author, authorEmail);
+    }
+
+    private static string GetGitCachePath(string repositoryId)
+    {
+        string cacheId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(repositoryId)))[..20];
+        return Path.Combine(GitCacheRoot, cacheId);
     }
 
     private static List<VcsLogEntry> GetGitCommitLogs(
@@ -201,13 +254,12 @@ public class VcsService
         int maxCount,
         CancellationToken cancellationToken)
     {
-        string cacheId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(config.Id)))[..20];
-        string repoCachePath = Path.Combine(GitCacheRoot, cacheId);
+        string repoCachePath = GetGitCachePath(config.Id);
         var cacheLock = GitCacheLocks.GetOrAdd(repoCachePath, static _ => new SemaphoreSlim(1, 1));
         cacheLock.Wait(cancellationToken);
         try
         {
-            return GetGitCommitLogsCore(config, maxCount, cancellationToken);
+            return GetGitCommitLogsCore(config, repoCachePath, maxCount, cancellationToken);
         }
         finally
         {
@@ -215,19 +267,12 @@ public class VcsService
         }
     }
 
-    private static List<VcsLogEntry> GetGitCommitLogsCore(
+    private static void EnsureGitCacheUpdated(
         RepositoryConfig config,
-        int maxCount,
+        string repoCachePath,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(config.Url))
-        {
-            throw new ArgumentException("Repository URL is empty.");
-        }
-
         Directory.CreateDirectory(GitCacheRoot);
-        string cacheId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(config.Id)))[..20];
-        string repoCachePath = Path.Combine(GitCacheRoot, cacheId);
         MigrateLegacyGitCache(config.Id, repoCachePath);
         var credentialsHandler = CreateGitCredentialsHandler(config);
 
@@ -289,6 +334,20 @@ public class VcsService
                     cancellationToken);
             }
         }
+    }
+
+    private static List<VcsLogEntry> GetGitCommitLogsCore(
+        RepositoryConfig config,
+        string repoCachePath,
+        int maxCount,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(config.Url))
+        {
+            throw new ArgumentException("Repository URL is empty.");
+        }
+
+        EnsureGitCacheUpdated(config, repoCachePath, cancellationToken);
 
         using var repo = new Repository(repoCachePath);
         string repoDisplayName = string.IsNullOrWhiteSpace(config.Name) ? config.Url : config.Name;
@@ -400,11 +459,47 @@ public class VcsService
         client.GetInfo(target, out SvnInfoEventArgs info);
 
         long latestRev = info.LastChangeRevision > 0 ? info.LastChangeRevision : info.Revision;
-        string? detail = !string.IsNullOrWhiteSpace(info.LastChangeAuthor)
-            ? $"r{latestRev} by {info.LastChangeAuthor}"
+        string revString = latestRev.ToString();
+        string? author = info.LastChangeAuthor;
+        string? detail = !string.IsNullOrWhiteSpace(author)
+            ? $"r{latestRev} by {author}"
             : $"r{latestRev}";
 
-        return new VcsCheckResult(latestRev.ToString(), detail);
+        if (string.Equals(config.LastCheckedRevision, revString, StringComparison.Ordinal) &&
+            !string.IsNullOrEmpty(config.LastCheckedCommitMessage))
+        {
+            return new VcsCheckResult(revString, detail, config.LastCheckedCommitMessage, author);
+        }
+
+        string? commitMessage = null;
+        try
+        {
+            var args = new SvnLogArgs { Limit = 1 };
+            Collection<SvnLogEventArgs> logItems;
+            if (Uri.TryCreate(config.Url, UriKind.Absolute, out var targetUri))
+            {
+                client.GetLog(targetUri, args, out logItems);
+            }
+            else
+            {
+                client.GetLog(config.Url, args, out logItems);
+            }
+
+            if (logItems.Count > 0)
+            {
+                commitMessage = (logItems[0].LogMessage ?? string.Empty).TrimEnd();
+                if (string.IsNullOrWhiteSpace(author))
+                {
+                    author = logItems[0].Author;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to fetch SVN commit message for {config.Url}: {ex.Message}");
+        }
+
+        return new VcsCheckResult(revString, detail, commitMessage, author);
     }
 
     private static List<VcsLogEntry> GetSvnCommitLogs(RepositoryConfig config, int maxCount)

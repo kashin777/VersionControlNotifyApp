@@ -156,9 +156,13 @@ public class MonitorService : IDisposable
         try
         {
             List<RepositoryConfig> repos;
+            List<string> excludedUserIds;
+            List<string> excludedCommitMessages;
             lock (_configService.Settings)
             {
                 repos = _configService.Settings.Repositories.Where(r => r.IsEnabled).ToList();
+                excludedUserIds = _configService.Settings.ExcludedUserIds.ToList();
+                excludedCommitMessages = _configService.Settings.ExcludedCommitMessages.ToList();
             }
 
             bool settingsModified = false;
@@ -177,23 +181,38 @@ public class MonitorService : IDisposable
                     if (string.IsNullOrEmpty(repo.LastCheckedRevision))
                     {
                         repo.LastCheckedRevision = result.LatestRevision;
+                        repo.LastCheckedCommitMessage = result.CommitMessage ?? string.Empty;
                         settingsModified = true;
                         isNewRevision = true;
                     }
                     else if (!string.Equals(repo.LastCheckedRevision, result.LatestRevision, StringComparison.Ordinal))
                     {
                         repo.LastCheckedRevision = result.LatestRevision;
+                        repo.LastCheckedCommitMessage = result.CommitMessage ?? string.Empty;
                         settingsModified = true;
                         isNewRevision = true;
 
-                        _notificationService.ShowRepositoryUpdated(
-                            repo.Id,
-                            string.IsNullOrWhiteSpace(repo.Name) ? repo.Url : repo.Name,
-                            result.LatestRevision,
-                            result.DetailMessage);
+                        if (!IsExcluded(result, excludedUserIds, excludedCommitMessages))
+                        {
+                            string shortRevision = repo.Type == RepositoryType.Svn
+                                ? $"r{result.LatestRevision}"
+                                : (result.LatestRevision.Length > 7 ? result.LatestRevision[..7] : result.LatestRevision);
+
+                            _notificationService.ShowRepositoryUpdated(
+                                repo.Id,
+                                string.IsNullOrWhiteSpace(repo.Name) ? repo.Url : repo.Name,
+                                shortRevision,
+                                result.CommitMessage);
+                        }
                     }
                     else
                     {
+                        if (!string.IsNullOrEmpty(result.CommitMessage) &&
+                            !string.Equals(repo.LastCheckedCommitMessage, result.CommitMessage, StringComparison.Ordinal))
+                        {
+                            repo.LastCheckedCommitMessage = result.CommitMessage;
+                        }
+
                         // Still update LastCheckedAt in persisted settings
                         settingsModified = true;
                     }
@@ -264,6 +283,47 @@ public class MonitorService : IDisposable
             _checkLock.Release();
             StatusChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private static bool IsExcluded(
+        VcsCheckResult result,
+        IReadOnlyList<string> excludedUserIds,
+        IReadOnlyList<string> excludedCommitMessages)
+    {
+        foreach (string userId in excludedUserIds)
+        {
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                continue;
+            }
+
+            string trimmed = userId.Trim();
+            if ((!string.IsNullOrWhiteSpace(result.Author) &&
+                 string.Equals(result.Author.Trim(), trimmed, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(result.AuthorEmail) &&
+                 string.Equals(result.AuthorEmail.Trim(), trimmed, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.CommitMessage))
+        {
+            foreach (string pattern in excludedCommitMessages)
+            {
+                if (string.IsNullOrWhiteSpace(pattern))
+                {
+                    continue;
+                }
+
+                if (result.CommitMessage.Contains(pattern.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public void Dispose()
