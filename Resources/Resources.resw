@@ -22,7 +22,10 @@
     <value>Add Repository</value>
   </data>
   <data name="MainPage_CheckInterval" xml:space="preserve">
-    <value>Check Interval (minutes):</value>
+    <value>Check interval</value>
+  </data>
+  <data name="MainPage_CheckInterval_Description" xml:space="preserve">
+    <value>Check enabled repositories at the specified interval in minutes.</value>
   </data>
   <data name="MainPage_Status_Checking" xml:space="preserve">
     <value>Checking remote repositories...</value>
@@ -32,6 +35,21 @@
   </data>
   <data name="MainPage_Status_Idle" xml:space="preserve">
     <value>Idle</value>
+  </data>
+  <data name="MainPage_Status_Paused" xml:space="preserve">
+    <value>Monitoring is paused for all repositories</value>
+  </data>
+  <data name="MainPage_PauseMonitoring" xml:space="preserve">
+    <value>All repository monitoring</value>
+  </data>
+  <data name="MainPage_MonitoringPaused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="MainPage_MonitoringActive" xml:space="preserve">
+    <value>Monitoring</value>
+  </data>
+  <data name="MainPage_PauseMonitoring_Tooltip" xml:space="preserve">
+    <value>Pause or resume all monitoring while keeping each repository's enabled setting.</value>
   </data>
   <data name="MainPage_EmptyState_Title" xml:space="preserve">
     <value>No repositories registered</value>
@@ -51,11 +69,29 @@
   <data name="MainPage_ExcludeSettings_Count" xml:space="preserve">
     <value>Exclude Rules ({0})</value>
   </data>
+  <data name="MainPage_ExcludeSettings_Title" xml:space="preserve">
+    <value>Notification exclusions</value>
+  </data>
+  <data name="MainPage_ExcludeSettings_Description" xml:space="preserve">
+    <value>Filter notifications by author or commit message.</value>
+  </data>
+  <data name="MainPage_ExcludeSettings_Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="MainPage_ExcludeSettings_EditCount" xml:space="preserve">
+    <value>Edit ({0})</value>
+  </data>
   <data name="MainPage_KeepNotifications" xml:space="preserve">
     <value>Keep notifications in Notification Center</value>
   </data>
   <data name="MainPage_KeepNotifications_Tooltip" xml:space="preserve">
     <value>When unchecked, notifications automatically disappear from Notification Center shortly after appearing.</value>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>Off</value>
   </data>
 
   <!-- Repository Dialog -->
@@ -86,6 +122,12 @@
   <data name="RepoDialog_PasswordHeader" xml:space="preserve">
     <value>Password / Token (stored in plain text)</value>
   </data>
+  <data name="RepoDialog_GitBranchHeader" xml:space="preserve">
+    <value>Git branch to monitor</value>
+  </data>
+  <data name="RepoDialog_GetGitBranchesButton" xml:space="preserve">
+    <value>Load branches</value>
+  </data>
   <data name="RepoDialog_EnabledLabel" xml:space="preserve">
     <value>Enable monitoring</value>
   </data>
@@ -97,6 +139,12 @@
   </data>
   <data name="RepoDialog_Error_UrlRequired" xml:space="preserve">
     <value>Please enter a repository URL.</value>
+  </data>
+  <data name="RepoDialog_Error_GetGitBranches" xml:space="preserve">
+    <value>Could not retrieve branches: {0}</value>
+  </data>
+  <data name="RepoDialog_Error_GitBranchRequired" xml:space="preserve">
+    <value>Load the branches and select the branch to monitor.</value>
   </data>
 
   <!-- Repository List -->
@@ -129,6 +177,9 @@
   </data>
   <data name="RepoList_Status_CommitMessage" xml:space="preserve">
     <value>Commit message: {0}</value>
+  </data>
+  <data name="RepoList_Status_CommitAuthor" xml:space="preserve">
+    <value>Author: {0}</value>
   </data>
   <data name="RepoList_Delete_Title" xml:space="preserve">
     <value>Delete Repository</value>

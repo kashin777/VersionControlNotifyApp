@@ -22,7 +22,10 @@
     <value>リポジトリを追加</value>
   </data>
   <data name="MainPage_CheckInterval" xml:space="preserve">
-    <value>チェック間隔（分）:</value>
+    <value>チェック間隔</value>
+  </data>
+  <data name="MainPage_CheckInterval_Description" xml:space="preserve">
+    <value>有効なリポジトリを指定した間隔（分）で確認します。</value>
   </data>
   <data name="MainPage_Status_Checking" xml:space="preserve">
     <value>リモートリポジトリを確認しています...</value>
@@ -32,6 +35,21 @@
   </data>
   <data name="MainPage_Status_Idle" xml:space="preserve">
     <value>待機中</value>
+  </data>
+  <data name="MainPage_Status_Paused" xml:space="preserve">
+    <value>全リポジトリの監視を一時停止中</value>
+  </data>
+  <data name="MainPage_PauseMonitoring" xml:space="preserve">
+    <value>全リポジトリの監視</value>
+  </data>
+  <data name="MainPage_MonitoringPaused" xml:space="preserve">
+    <value>一時停止</value>
+  </data>
+  <data name="MainPage_MonitoringActive" xml:space="preserve">
+    <value>監視中</value>
+  </data>
+  <data name="MainPage_PauseMonitoring_Tooltip" xml:space="preserve">
+    <value>リポジトリごとの有効設定を保持したまま、すべての監視を一時停止または再開します。</value>
   </data>
   <data name="MainPage_EmptyState_Title" xml:space="preserve">
     <value>監視対象のリポジトリが登録されていません</value>
@@ -51,11 +69,29 @@
   <data name="MainPage_ExcludeSettings_Count" xml:space="preserve">
     <value>除外条件 ({0})</value>
   </data>
+  <data name="MainPage_ExcludeSettings_Title" xml:space="preserve">
+    <value>通知の除外条件</value>
+  </data>
+  <data name="MainPage_ExcludeSettings_Description" xml:space="preserve">
+    <value>作者やコミットメッセージを指定して通知を絞り込みます。</value>
+  </data>
+  <data name="MainPage_ExcludeSettings_Edit" xml:space="preserve">
+    <value>編集</value>
+  </data>
+  <data name="MainPage_ExcludeSettings_EditCount" xml:space="preserve">
+    <value>編集 ({0})</value>
+  </data>
   <data name="MainPage_KeepNotifications" xml:space="preserve">
     <value>通知領域に通知を残す</value>
   </data>
   <data name="MainPage_KeepNotifications_Tooltip" xml:space="preserve">
     <value>オフにすると、通知バナーの表示後まもなく通知領域（アクションセンター）から自動的に削除されます。</value>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>オフ</value>
   </data>
 
   <!-- Repository Dialog -->
@@ -86,6 +122,12 @@
   <data name="RepoDialog_PasswordHeader" xml:space="preserve">
     <value>パスワード / トークン（平文で保存されます）</value>
   </data>
+  <data name="RepoDialog_GitBranchHeader" xml:space="preserve">
+    <value>監視する Git ブランチ</value>
+  </data>
+  <data name="RepoDialog_GetGitBranchesButton" xml:space="preserve">
+    <value>ブランチを取得</value>
+  </data>
   <data name="RepoDialog_EnabledLabel" xml:space="preserve">
     <value>監視を有効にする</value>
   </data>
@@ -97,6 +139,12 @@
   </data>
   <data name="RepoDialog_Error_UrlRequired" xml:space="preserve">
     <value>リポジトリ URL を入力してください。</value>
+  </data>
+  <data name="RepoDialog_Error_GetGitBranches" xml:space="preserve">
+    <value>ブランチ一覧を取得できませんでした: {0}</value>
+  </data>
+  <data name="RepoDialog_Error_GitBranchRequired" xml:space="preserve">
+    <value>ブランチを取得して、監視するブランチを選択してください。</value>
   </data>
 
   <!-- Repository List -->
@@ -129,6 +177,9 @@
   </data>
   <data name="RepoList_Status_CommitMessage" xml:space="preserve">
     <value>コミットメッセージ: {0}</value>
+  </data>
+  <data name="RepoList_Status_CommitAuthor" xml:space="preserve">
+    <value>作成者: {0}</value>
   </data>
   <data name="RepoList_Delete_Title" xml:space="preserve">
     <value>リポジトリの削除</value>

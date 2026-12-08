@@ -10,4 +10,5 @@ public class UserSettings
     public List<string> ExcludedUserIds { get; set; } = new();
     public List<string> ExcludedCommitMessages { get; set; } = new();
     public bool KeepNotificationsInActionCenter { get; set; } = true;
+    public bool IsMonitoringPaused { get; set; }
 }

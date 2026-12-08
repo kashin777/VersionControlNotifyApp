@@ -19,6 +19,8 @@ public sealed class RepositoryItemViewModel
     public string CommitMessage { get; }
     public string FullCommitMessage { get; }
     public Visibility CommitMessageVisibility { get; }
+    public string CommitAuthor { get; }
+    public Visibility CommitAuthorVisibility { get; }
     public string LastError { get; }
     public Visibility ErrorVisibility { get; }
     public string EnableTooltip { get; }
@@ -49,6 +51,12 @@ public sealed class RepositoryItemViewModel
             : loc.GetString("RepoList_Status_NeverChecked");
 
         StatusSummary = loc.GetString("RepoList_Status_Summary", rev, checkedAt);
+        CommitAuthor = string.IsNullOrWhiteSpace(config.LastCheckedAuthor)
+            ? string.Empty
+            : loc.GetString("RepoList_Status_CommitAuthor", config.LastCheckedAuthor.Trim());
+        CommitAuthorVisibility = string.IsNullOrWhiteSpace(CommitAuthor)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
         if (string.IsNullOrWhiteSpace(config.LastCheckedCommitMessage))
         {
             CommitMessage = string.Empty;
@@ -167,13 +175,24 @@ public sealed partial class MainPage : Page
         DescriptionTextBlock.Text = loc.GetString("MainPage_Description");
         CheckNowText.Text = loc.GetString("MainPage_CheckNow");
         AddRepositoryText.Text = loc.GetString("MainPage_AddRepository");
-        CheckIntervalLabel.Text = loc.GetString("MainPage_CheckInterval");
+        CommonSettingsExpander.Header = loc.GetString("MainPage_PauseMonitoring");
+        CheckIntervalCard.Header = loc.GetString("MainPage_CheckInterval");
+        CheckIntervalCard.Description = loc.GetString("MainPage_CheckInterval_Description");
+        ExcludeSettingsCard.Header = loc.GetString("MainPage_ExcludeSettings_Title");
+        ExcludeSettingsCard.Description = loc.GetString("MainPage_ExcludeSettings_Description");
+        KeepNotificationsCard.Header = loc.GetString("MainPage_KeepNotifications");
+        KeepNotificationsCard.Description = loc.GetString("MainPage_KeepNotifications_Tooltip");
+        LanguageSettingsCard.Header = loc.GetString("Settings_Language");
+        LanguageSettingsCard.Description = loc.GetString("Settings_Language_Description");
         EmptyStateTitleTextBlock.Text = loc.GetString("MainPage_EmptyState_Title");
         EmptyStateDescriptionTextBlock.Text = loc.GetString("MainPage_EmptyState_Description");
         FooterNoteTextBlock.Text = loc.GetString("MainPage_Footer_Note");
         ReorderHintTextBlock.Text = loc.GetString("MainPage_ReorderHint");
-        KeepNotificationsCheckBox.Content = loc.GetString("MainPage_KeepNotifications");
-        ToolTipService.SetToolTip(KeepNotificationsCheckBox, loc.GetString("MainPage_KeepNotifications_Tooltip"));
+        MonitoringSwitch.OnContent = loc.GetString("MainPage_MonitoringActive");
+        MonitoringSwitch.OffContent = loc.GetString("MainPage_MonitoringPaused");
+        ToolTipService.SetToolTip(MonitoringSwitch, loc.GetString("MainPage_PauseMonitoring_Tooltip"));
+        KeepNotificationsSwitch.OnContent = loc.GetString("Common_On");
+        KeepNotificationsSwitch.OffContent = loc.GetString("Common_Off");
         ToolTipService.SetToolTip(LanguageComboBox, loc.GetString("Settings_Language_Description"));
         UpdateExcludeButtonText();
         InitializeLanguageComboBox();
@@ -186,7 +205,8 @@ public sealed partial class MainPage : Page
     {
         _isInitializing = true;
         IntervalNumberBox.Value = Math.Max(1, App.Current.ConfigService.Settings.CheckIntervalMinutes);
-        KeepNotificationsCheckBox.IsChecked = App.Current.ConfigService.Settings.KeepNotificationsInActionCenter;
+        KeepNotificationsSwitch.IsOn = App.Current.ConfigService.Settings.KeepNotificationsInActionCenter;
+        MonitoringSwitch.IsOn = !App.Current.ConfigService.Settings.IsMonitoringPaused;
         _isInitializing = false;
 
         RefreshRepositoryList();
@@ -207,32 +227,51 @@ public sealed partial class MainPage : Page
     {
         var loc = App.Current.LocalizationService;
         bool isChecking = App.Current.MonitorService.IsChecking;
-        CheckNowButton.IsEnabled = !isChecking;
+        bool isPaused = App.Current.ConfigService.Settings.IsMonitoringPaused;
+        CheckNowButton.IsEnabled = !isChecking && !isPaused;
         CheckingRing.IsActive = isChecking;
         CheckingRing.Visibility = isChecking ? Visibility.Visible : Visibility.Collapsed;
         CheckNowIcon.Visibility = isChecking ? Visibility.Collapsed : Visibility.Visible;
         CheckNowText.Text = isChecking ? loc.GetString("MainPage_Checking") : loc.GetString("MainPage_CheckNow");
 
         DateTime? lastRun = App.Current.MonitorService.LastRunAt;
-        StatusTextBlock.Text = isChecking
-            ? loc.GetString("MainPage_Status_Checking")
-            : (lastRun.HasValue
-                ? loc.GetString("MainPage_Status_LastRun", lastRun.Value.ToString("HH:mm:ss"))
-                : loc.GetString("MainPage_Status_Idle"));
+        CommonSettingsExpander.Description = isPaused
+            ? loc.GetString("MainPage_Status_Paused")
+            : (isChecking
+                ? loc.GetString("MainPage_Status_Checking")
+                : (lastRun.HasValue
+                    ? loc.GetString("MainPage_Status_LastRun", lastRun.Value.ToString("HH:mm:ss"))
+                    : loc.GetString("MainPage_Status_Idle")));
     }
 
-    private void KeepNotificationsCheckBox_Click(object sender, RoutedEventArgs e)
+    private void KeepNotificationsSwitch_Toggled(object sender, RoutedEventArgs e)
     {
         if (_isInitializing)
         {
             return;
         }
 
-        bool keep = KeepNotificationsCheckBox.IsChecked ?? true;
+        bool keep = KeepNotificationsSwitch.IsOn;
         if (App.Current.ConfigService.Settings.KeepNotificationsInActionCenter != keep)
         {
             App.Current.ConfigService.Settings.KeepNotificationsInActionCenter = keep;
             App.Current.ConfigService.SaveSettings();
+        }
+    }
+
+    private void MonitoringSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        bool isPaused = !MonitoringSwitch.IsOn;
+        if (App.Current.ConfigService.Settings.IsMonitoringPaused != isPaused)
+        {
+            App.Current.ConfigService.Settings.IsMonitoringPaused = isPaused;
+            App.Current.ConfigService.SaveSettings();
+            UpdateMonitorStatus();
         }
     }
 
@@ -257,8 +296,8 @@ public sealed partial class MainPage : Page
         var settings = App.Current.ConfigService.Settings;
         int count = settings.ExcludedUserIds.Count + settings.ExcludedCommitMessages.Count;
         ExcludeSettingsText.Text = count > 0
-            ? loc.GetString("MainPage_ExcludeSettings_Count", count)
-            : loc.GetString("MainPage_ExcludeSettings");
+            ? loc.GetString("MainPage_ExcludeSettings_EditCount", count)
+            : loc.GetString("MainPage_ExcludeSettings_Edit");
         ToolTipService.SetToolTip(ExcludeSettingsButton, loc.GetString("ExcludeDialog_Description"));
     }
 
@@ -501,6 +540,37 @@ public sealed partial class MainPage : Page
             Text = target.Url
         };
 
+        var branchCombo = new ComboBox
+        {
+            Header = loc.GetString("RepoDialog_GitBranchHeader"),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            MinWidth = 250
+        };
+        if (!string.IsNullOrWhiteSpace(target.GitBranch))
+        {
+            branchCombo.Items.Add(target.GitBranch);
+            branchCombo.SelectedIndex = 0;
+        }
+
+        var getBranchesButton = new Button
+        {
+            Content = loc.GetString("RepoDialog_GetGitBranchesButton"),
+            VerticalAlignment = VerticalAlignment.Bottom
+        };
+        var branchPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        branchPanel.Children.Add(branchCombo);
+        branchPanel.Children.Add(getBranchesButton);
+        branchPanel.Visibility = target.Type == RepositoryType.Git ? Visibility.Visible : Visibility.Collapsed;
+
+        urlBox.TextChanged += (_, _) =>
+        {
+            if (!string.Equals(urlBox.Text.Trim(), target.Url, StringComparison.Ordinal))
+            {
+                branchCombo.Items.Clear();
+                branchCombo.SelectedIndex = -1;
+            }
+        };
+
         var usernameBox = new TextBox
         {
             Header = loc.GetString("RepoDialog_UsernameHeader"),
@@ -532,8 +602,53 @@ public sealed partial class MainPage : Page
         panel.Children.Add(urlBox);
         panel.Children.Add(usernameBox);
         panel.Children.Add(passwordBox);
+        panel.Children.Add(branchPanel);
         panel.Children.Add(enabledCheck);
         panel.Children.Add(errorText);
+
+        typeCombo.SelectionChanged += (_, _) =>
+        {
+            branchPanel.Visibility = typeCombo.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+        };
+
+        getBranchesButton.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(urlBox.Text))
+            {
+                errorText.Text = loc.GetString("RepoDialog_Error_UrlRequired");
+                errorText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            getBranchesButton.IsEnabled = false;
+            branchCombo.IsEnabled = false;
+            errorText.Visibility = Visibility.Collapsed;
+            try
+            {
+                string? previouslySelected = branchCombo.SelectedItem as string ?? target.GitBranch;
+                var branches = await App.Current.VcsService.GetGitBranchesAsync(
+                    urlBox.Text.Trim(), usernameBox.Text.Trim(), passwordBox.Password);
+
+                branchCombo.Items.Clear();
+                foreach (string branch in branches)
+                {
+                    branchCombo.Items.Add(branch);
+                }
+
+                int selectedIndex = branches.FindIndex(branch => string.Equals(branch, previouslySelected, StringComparison.Ordinal));
+                branchCombo.SelectedIndex = selectedIndex >= 0 ? selectedIndex : 0;
+            }
+            catch (Exception ex)
+            {
+                errorText.Text = loc.GetString("RepoDialog_Error_GetGitBranches", ex.Message);
+                errorText.Visibility = Visibility.Visible;
+            }
+            finally
+            {
+                getBranchesButton.IsEnabled = true;
+                branchCombo.IsEnabled = true;
+            }
+        };
 
         var dialog = new ContentDialog
         {
@@ -553,6 +668,12 @@ public sealed partial class MainPage : Page
                 errorText.Visibility = Visibility.Visible;
                 args.Cancel = true;
             }
+            else if (isNew && typeCombo.SelectedIndex == 0 && branchCombo.SelectedItem is not string)
+            {
+                errorText.Text = loc.GetString("RepoDialog_Error_GitBranchRequired");
+                errorText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+            }
         };
 
         var result = await dialog.ShowAsync();
@@ -563,18 +684,22 @@ public sealed partial class MainPage : Page
 
         string url = urlBox.Text.Trim();
         bool urlChanged = !string.Equals(target.Url, url, StringComparison.Ordinal);
+        string gitBranch = typeCombo.SelectedIndex == 0 ? (branchCombo.SelectedItem as string ?? string.Empty) : string.Empty;
+        bool branchChanged = !string.Equals(target.GitBranch, gitBranch, StringComparison.Ordinal);
 
         target.Name = string.IsNullOrWhiteSpace(nameBox.Text) ? url : nameBox.Text.Trim();
         target.Type = typeCombo.SelectedIndex == 1 ? RepositoryType.Svn : RepositoryType.Git;
         target.Url = url;
+        target.GitBranch = gitBranch;
         target.Username = usernameBox.Text.Trim();
         target.Password = passwordBox.Password;
         target.IsEnabled = enabledCheck.IsChecked ?? true;
 
-        if (urlChanged)
+        if (urlChanged || branchChanged)
         {
             target.LastCheckedRevision = string.Empty;
             target.LastCheckedCommitMessage = string.Empty;
+            target.LastCheckedAuthor = string.Empty;
             target.LastCheckedAt = null;
             target.LastError = null;
         }

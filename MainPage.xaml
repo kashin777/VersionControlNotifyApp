@@ -6,6 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:VersionControlNotifyApp"
     xmlns:vm="using:VersionControlNotifyApp"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
@@ -49,97 +50,75 @@
                         <TextBlock x:Name="AddRepositoryText" Text="リポジトリを追加" />
                     </StackPanel>
                 </Button>
-                <!-- Language Selector -->
-                <ComboBox x:Name="LanguageComboBox"
-                          Width="140"
-                          VerticalAlignment="Center"
-                          SelectionChanged="LanguageComboBox_SelectionChanged"
-                          ToolTipService.ToolTip="言語 / Language">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding DisplayName}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
             </StackPanel>
         </Grid>
 
-        <!-- Interval Setting Bar -->
-        <Border
+        <toolkit:SettingsExpander
+            x:Name="CommonSettingsExpander"
             Grid.Row="1"
-            Padding="16,12"
-            CornerRadius="8"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1">
-            <Grid ColumnSpacing="16" RowSpacing="8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            Header="全リポジトリの監視"
+            Description="監視中"
+            IsExpanded="False">
+            <toolkit:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE713;" />
+            </toolkit:SettingsExpander.HeaderIcon>
 
-                <TextBlock x:Name="CheckIntervalLabel"
-                    Grid.Row="0"
-                    Grid.Column="0"
-                    Text="チェック間隔（分）:"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ToggleSwitch
+                x:Name="MonitoringSwitch"
+                Toggled="MonitoringSwitch_Toggled" />
 
-                <NumberBox
-                    x:Name="IntervalNumberBox"
-                    Grid.Row="0"
-                    Grid.Column="1"
-                    Width="140"
-                    Minimum="1"
-                    Maximum="1440"
-                    SpinButtonPlacementMode="Inline"
-                    ValueChanged="IntervalNumberBox_ValueChanged" />
+            <toolkit:SettingsExpander.Items>
+                <toolkit:SettingsCard
+                    x:Name="CheckIntervalCard"
+                    Header="チェック間隔"
+                    Description="有効なリポジトリを定期的に確認します">
+                    <NumberBox
+                        x:Name="IntervalNumberBox"
+                        Width="160"
+                        Minimum="1"
+                        Maximum="1440"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="IntervalNumberBox_ValueChanged" />
+                </toolkit:SettingsCard>
 
-                <Button
-                    x:Name="ExcludeSettingsButton"
-                    Grid.Row="0"
-                    Grid.Column="2"
-                    Click="ExcludeSettingsButton_Click"
-                    VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE71C;" FontSize="14" />
-                        <TextBlock x:Name="ExcludeSettingsText" Text="除外条件" />
-                    </StackPanel>
-                </Button>
+                <toolkit:SettingsCard
+                    x:Name="ExcludeSettingsCard"
+                    Header="通知の除外条件"
+                    Description="作者やコミットメッセージで通知を絞り込みます">
+                    <Button x:Name="ExcludeSettingsButton" Click="ExcludeSettingsButton_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE71C;" FontSize="14" />
+                            <TextBlock x:Name="ExcludeSettingsText" Text="除外条件" />
+                        </StackPanel>
+                    </Button>
+                </toolkit:SettingsCard>
 
-                <TextBlock
-                    x:Name="ReorderHintTextBlock"
-                    Grid.Row="0"
-                    Grid.Column="3"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{StaticResource CaptionTextBlockStyle}" />
+                <toolkit:SettingsCard
+                    x:Name="KeepNotificationsCard"
+                    Header="通知領域に通知を残す"
+                    Description="オフにすると、通知バナー表示後に通知領域から自動で削除します">
+                    <ToggleSwitch x:Name="KeepNotificationsSwitch" Toggled="KeepNotificationsSwitch_Toggled" />
+                </toolkit:SettingsCard>
 
-                <TextBlock
-                    x:Name="StatusTextBlock"
-                    Grid.Row="0"
-                    Grid.Column="4"
-                    VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{StaticResource CaptionTextBlockStyle}" />
-
-                <CheckBox
-                    x:Name="KeepNotificationsCheckBox"
-                    Grid.Row="1"
-                    Grid.Column="0"
-                    Grid.ColumnSpan="5"
-                    Content="通知領域に通知を残す"
-                    Click="KeepNotificationsCheckBox_Click" />
-            </Grid>
-        </Border>
+                <toolkit:SettingsCard
+                    x:Name="LanguageSettingsCard"
+                    Header="言語"
+                    Description="アプリケーションの表示言語を選択します">
+                    <ComboBox
+                        x:Name="LanguageComboBox"
+                        Width="180"
+                        VerticalAlignment="Center"
+                        SelectionChanged="LanguageComboBox_SelectionChanged"
+                        ToolTipService.ToolTip="言語 / Language">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding DisplayName}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </toolkit:SettingsCard>
+            </toolkit:SettingsExpander.Items>
+        </toolkit:SettingsExpander>
 
         <!-- Repository List -->
         <Border
@@ -149,8 +128,22 @@
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock
+                    x:Name="ReorderHintTextBlock"
+                    Grid.Row="0"
+                    Margin="12,8,12,0"
+                    HorizontalAlignment="Right"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}" />
+
                 <ListView
                     x:Name="RepositoryListView"
+                    Grid.Row="1"
                     SelectionMode="None"
                     CanDragItems="True"
                     CanReorderItems="True"
@@ -200,19 +193,22 @@
                                 </Border>
 
                                 <StackPanel Grid.Column="3" Spacing="2" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock
+                                            Text="{x:Bind DisplayName}"
+                                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Text="{x:Bind Url}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </StackPanel>
                                     <TextBlock
-                                        Text="{x:Bind DisplayName}"
-                                        Style="{StaticResource BodyStrongTextBlockStyle}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <TextBlock
-                                        Text="{x:Bind Url}"
+                                        Text="{x:Bind CommitAuthor}"
+                                        Visibility="{x:Bind CommitAuthorVisibility}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <TextBlock
-                                        Text="{x:Bind StatusSummary}"
-                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Text="{x:Bind CommitMessage}"
@@ -221,6 +217,11 @@
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         TextTrimming="CharacterEllipsis"
                                         ToolTipService.ToolTip="{x:Bind FullCommitMessage}" />
+                                    <TextBlock
+                                        Text="{x:Bind StatusSummary}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Text="{x:Bind LastError}"
                                         Visibility="{x:Bind ErrorVisibility}"
@@ -262,6 +263,7 @@
 
                 <StackPanel
                     x:Name="EmptyStatePanel"
+                    Grid.Row="1"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Spacing="8"

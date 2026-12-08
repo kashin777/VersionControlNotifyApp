@@ -19,6 +19,7 @@ public class LocalizationService
 
     private Assembly? _resourceAssembly;
     private CultureInfo _currentCulture = CultureInfo.InvariantCulture;
+    private readonly CultureInfo _systemCulture;
     private readonly object _lock = new();
     private readonly Dictionary<string, Dictionary<string, string>> _resourceCache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -45,7 +46,8 @@ public class LocalizationService
     public LocalizationService()
     {
         InitializeResourceManager();
-        CurrentCulture = LoadLanguage();
+        _systemCulture = DetectSystemLanguage();
+        CurrentCulture = LoadLanguage(_systemCulture);
         ApplyCulture();
     }
 
@@ -61,14 +63,14 @@ public class LocalizationService
         }
     }
 
-    private CultureInfo LoadLanguage()
+    private CultureInfo LoadLanguage(CultureInfo systemCulture)
     {
         lock (_lock)
         {
             if (!File.Exists(LanguageSettingsFilePath))
             {
                 // First launch - detect OS language
-                return DetectSystemLanguage();
+                return systemCulture;
             }
 
             try
@@ -79,7 +81,7 @@ public class LocalizationService
                 {
                     if (settings.LanguageCode == "auto")
                     {
-                        return DetectSystemLanguage();
+                        return systemCulture;
                     }
                     return new CultureInfo(settings.LanguageCode);
                 }
@@ -89,7 +91,7 @@ public class LocalizationService
                 System.Diagnostics.Debug.WriteLine($"Failed to load language settings: {ex.Message}");
             }
 
-            return DetectSystemLanguage();
+            return systemCulture;
         }
     }
 
@@ -119,18 +121,20 @@ public class LocalizationService
         CultureInfo newCulture;
         if (languageCode == "auto")
         {
-            newCulture = DetectSystemLanguage();
+            newCulture = _systemCulture;
         }
         else
         {
             newCulture = new CultureInfo(languageCode);
         }
 
-        if (!Equals(CurrentCulture, newCulture))
+        bool cultureChanged = !Equals(CurrentCulture, newCulture);
+        SaveLanguageSettings(languageCode);
+
+        if (cultureChanged)
         {
             CurrentCulture = newCulture;
             ApplyCulture();
-            SaveLanguageSettings(languageCode);
             LanguageChanged?.Invoke(this, EventArgs.Empty);
         }
     }

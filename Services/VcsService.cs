@@ -64,6 +64,49 @@ public class VcsService
         }, cancellationToken);
     }
 
+    public Task<List<string>> GetGitBranchesAsync(
+        string url,
+        string username = "",
+        string password = "",
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new ArgumentException("Repository URL is empty.");
+            }
+
+            var config = new RepositoryConfig { Url = url.Trim(), Username = username.Trim(), Password = password };
+            var credentialsHandler = CreateGitCredentialsHandler(config);
+            var references = ExecuteGitOperationWithRetry(
+                () => credentialsHandler is not null
+                    ? Repository.ListRemoteReferences(config.Url, credentialsHandler)
+                    : Repository.ListRemoteReferences(config.Url),
+                cancellationToken).ToList();
+
+            string? headBranch = references
+                .FirstOrDefault(r => string.Equals(r.CanonicalName, "HEAD", StringComparison.OrdinalIgnoreCase))?
+                .ResolveToDirectReference()?.CanonicalName;
+            const string branchPrefix = "refs/heads/";
+            var branches = references
+                .Where(r => r.CanonicalName.StartsWith(branchPrefix, StringComparison.OrdinalIgnoreCase))
+                .Select(r => r.CanonicalName[branchPrefix.Length..])
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(branch => string.Equals($"{branchPrefix}{branch}", headBranch, StringComparison.Ordinal) ? 0 : 1)
+                .ThenBy(branch => branch, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (branches.Count == 0)
+            {
+                throw new InvalidOperationException("No branches found in the remote Git repository.");
+            }
+
+            return branches;
+        }, cancellationToken);
+    }
+
     public Task ClearCommitLogCacheAsync(RepositoryConfig config, CancellationToken cancellationToken = default)
     {
         if (config.Type != RepositoryType.Git)
@@ -187,9 +230,23 @@ public class VcsService
 
         var refList = references.ToList();
         var headRef = refList.FirstOrDefault(r => string.Equals(r.CanonicalName, "HEAD", StringComparison.OrdinalIgnoreCase));
-        var targetRef = headRef?.ResolveToDirectReference()
-            ?? refList.FirstOrDefault(r => r.CanonicalName.StartsWith("refs/heads/", StringComparison.OrdinalIgnoreCase))
-            ?? refList.FirstOrDefault();
+        Reference? targetRef;
+        if (!string.IsNullOrWhiteSpace(config.GitBranch))
+        {
+            string requestedBranchRef = $"refs/heads/{config.GitBranch}";
+            targetRef = refList.FirstOrDefault(r => string.Equals(r.CanonicalName, requestedBranchRef, StringComparison.Ordinal));
+            if (targetRef is null)
+            {
+                throw new InvalidOperationException($"Git branch '{config.GitBranch}' was not found in the remote repository.");
+            }
+        }
+        else
+        {
+            // Older settings have no GitBranch value; keep monitoring the remote default HEAD.
+            targetRef = headRef?.ResolveToDirectReference()
+                ?? refList.FirstOrDefault(r => r.CanonicalName.StartsWith("refs/heads/", StringComparison.OrdinalIgnoreCase))
+                ?? refList.FirstOrDefault();
+        }
 
         if (targetRef is null)
         {
@@ -200,9 +257,10 @@ public class VcsService
         string shortHash = revision.Length > 7 ? revision[..7] : revision;
 
         if (string.Equals(config.LastCheckedRevision, revision, StringComparison.Ordinal) &&
-            !string.IsNullOrEmpty(config.LastCheckedCommitMessage))
+            !string.IsNullOrEmpty(config.LastCheckedCommitMessage) &&
+            !string.IsNullOrEmpty(config.LastCheckedAuthor))
         {
-            return new VcsCheckResult(revision, $"Commit: {shortHash}", config.LastCheckedCommitMessage);
+            return new VcsCheckResult(revision, $"Commit: {shortHash}", config.LastCheckedCommitMessage, config.LastCheckedAuthor);
         }
 
         string? commitMessage = null;
@@ -306,33 +364,39 @@ public class VcsService
                 },
                 cancellationToken);
         }
-        else
+
+        // A bare clone can leave the remote's default HEAD available without
+        // creating a local branch for every head. Fetch heads explicitly after
+        // both a fresh clone and cache refresh so selected branch names resolve
+        // consistently after cache deletion.
+        using (var repoForFetch = new Repository(repoCachePath))
         {
-            using var repoForFetch = new Repository(repoCachePath);
             var remote = repoForFetch.Network.Remotes["origin"];
-            if (remote is not null)
+            if (remote is null)
             {
-                // Update URL in case it changed
-                if (!string.Equals(remote.Url, config.Url, StringComparison.Ordinal))
-                {
-                    repoForFetch.Network.Remotes.Update("origin", r => r.Url = config.Url);
-                }
-
-                var fetchOptions = new FetchOptions();
-                if (credentialsHandler is not null)
-                {
-                    fetchOptions.CredentialsProvider = credentialsHandler;
-                }
-
-                var fetchRefSpecs = new[] { "+refs/heads/*:refs/heads/*" };
-                ExecuteGitOperationWithRetry(
-                    () =>
-                    {
-                        Commands.Fetch(repoForFetch, remote.Name, fetchRefSpecs, fetchOptions, null);
-                        return true;
-                    },
-                    cancellationToken);
+                throw new InvalidOperationException("The Git cache does not have an origin remote.");
             }
+
+            // Update URL in case it changed
+            if (!string.Equals(remote.Url, config.Url, StringComparison.Ordinal))
+            {
+                repoForFetch.Network.Remotes.Update("origin", r => r.Url = config.Url);
+            }
+
+            var fetchOptions = new FetchOptions();
+            if (credentialsHandler is not null)
+            {
+                fetchOptions.CredentialsProvider = credentialsHandler;
+            }
+
+            var fetchRefSpecs = new[] { "+refs/heads/*:refs/heads/*" };
+            ExecuteGitOperationWithRetry(
+                () =>
+                {
+                    Commands.Fetch(repoForFetch, remote.Name, fetchRefSpecs, fetchOptions, null);
+                    return true;
+                },
+                cancellationToken);
         }
     }
 
@@ -352,9 +416,24 @@ public class VcsService
         using var repo = new Repository(repoCachePath);
         string repoDisplayName = string.IsNullOrWhiteSpace(config.Name) ? config.Url : config.Name;
 
-        // Resolve target branch commits: HEAD, or main/master/first branch
+        // Older settings have no GitBranch value; read logs from the cache's HEAD.
         IEnumerable<Commit>? commits = null;
-        if (repo.Head?.Tip is not null)
+        if (!string.IsNullOrWhiteSpace(config.GitBranch))
+        {
+            var selectedBranch = repo.Branches.FirstOrDefault(branch =>
+                string.Equals(branch.FriendlyName, config.GitBranch, StringComparison.Ordinal));
+            if (selectedBranch?.Tip is null)
+            {
+                throw new InvalidOperationException($"Git branch '{config.GitBranch}' was not found in the cached repository.");
+            }
+
+            commits = repo.Commits.QueryBy(new CommitFilter
+            {
+                IncludeReachableFrom = selectedBranch,
+                SortBy = CommitSortStrategies.Time
+            });
+        }
+        else if (repo.Head?.Tip is not null)
         {
             commits = repo.Commits.QueryBy(new CommitFilter
             {

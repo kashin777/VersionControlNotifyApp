@@ -155,6 +155,11 @@ public class MonitorService : IDisposable
 
         try
         {
+            if (_configService.Settings.IsMonitoringPaused)
+            {
+                return;
+            }
+
             List<RepositoryConfig> repos;
             List<string> excludedUserIds;
             List<string> excludedCommitMessages;
@@ -170,10 +175,19 @@ public class MonitorService : IDisposable
             foreach (var repo in repos)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (_configService.Settings.IsMonitoringPaused)
+                {
+                    break;
+                }
 
                 try
                 {
                     var result = await _vcsService.GetLatestRevisionAsync(repo, cancellationToken);
+                    if (_configService.Settings.IsMonitoringPaused)
+                    {
+                        break;
+                    }
+
                     repo.LastCheckedAt = DateTime.Now;
                     repo.LastError = null;
 
@@ -182,6 +196,7 @@ public class MonitorService : IDisposable
                     {
                         repo.LastCheckedRevision = result.LatestRevision;
                         repo.LastCheckedCommitMessage = result.CommitMessage ?? string.Empty;
+                        repo.LastCheckedAuthor = result.Author ?? string.Empty;
                         settingsModified = true;
                         isNewRevision = true;
                     }
@@ -189,6 +204,7 @@ public class MonitorService : IDisposable
                     {
                         repo.LastCheckedRevision = result.LatestRevision;
                         repo.LastCheckedCommitMessage = result.CommitMessage ?? string.Empty;
+                        repo.LastCheckedAuthor = result.Author ?? string.Empty;
                         settingsModified = true;
                         isNewRevision = true;
 
@@ -207,6 +223,12 @@ public class MonitorService : IDisposable
                     }
                     else
                     {
+                        if (!string.IsNullOrEmpty(result.Author) &&
+                            !string.Equals(repo.LastCheckedAuthor, result.Author, StringComparison.Ordinal))
+                        {
+                            repo.LastCheckedAuthor = result.Author;
+                        }
+
                         if (!string.IsNullOrEmpty(result.CommitMessage) &&
                             !string.Equals(repo.LastCheckedCommitMessage, result.CommitMessage, StringComparison.Ordinal))
                         {
@@ -237,6 +259,11 @@ public class MonitorService : IDisposable
                 }
                 catch (Exception ex)
                 {
+                    if (_configService.Settings.IsMonitoringPaused)
+                    {
+                        break;
+                    }
+
                     repo.LastCheckedAt = DateTime.Now;
                     repo.LastError = ex.Message;
                     System.Diagnostics.Debug.WriteLine($"Error checking {repo.Name} ({repo.Url}): {ex.Message}");

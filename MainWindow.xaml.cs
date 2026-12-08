@@ -34,7 +34,9 @@ public sealed partial class MainWindow : Window
 
     private void UpdateLocalizedTitle()
     {
-        AppTitleBar.Title = App.Current.LocalizationService.GetString("AppTitle");
+        string appTitle = App.Current.LocalizationService.GetString("AppTitle");
+        Title = appTitle;
+        AppTitleBar.Title = appTitle;
     }
 
     public Frame MainFrame => RootFrame;
