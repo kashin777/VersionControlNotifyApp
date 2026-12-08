@@ -189,6 +189,7 @@ public class MonitorService : IDisposable
                     }
 
                     repo.LastCheckedAt = DateTime.Now;
+                    repo.LastRevisionAt = result.RevisionDate;
                     repo.LastError = null;
 
                     bool isNewRevision = false;

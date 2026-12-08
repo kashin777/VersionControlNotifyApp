@@ -23,6 +23,7 @@ public class RepositoryConfig
     public string LastCheckedAuthor { get; set; } = string.Empty;
     public bool IsEnabled { get; set; } = true;
     public DateTime? LastCheckedAt { get; set; }
+    public DateTime? LastRevisionAt { get; set; }
 
     [JsonIgnore]
     public string? LastError { get; set; }

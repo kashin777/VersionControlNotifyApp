@@ -6,12 +6,14 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using LibGit2Sharp;
 using LibGit2Sharp.Handlers;
 using SharpSvn;
+using SharpSvn.Security;
 using VersionControlNotifyApp.Models;
 
 namespace VersionControlNotifyApp.Services;
@@ -21,7 +23,8 @@ public record VcsCheckResult(
     string? DetailMessage = null,
     string? CommitMessage = null,
     string? Author = null,
-    string? AuthorEmail = null);
+    string? AuthorEmail = null,
+    DateTime? RevisionDate = null);
 
 public class VcsService
 {
@@ -258,14 +261,16 @@ public class VcsService
 
         if (string.Equals(config.LastCheckedRevision, revision, StringComparison.Ordinal) &&
             !string.IsNullOrEmpty(config.LastCheckedCommitMessage) &&
-            !string.IsNullOrEmpty(config.LastCheckedAuthor))
+            !string.IsNullOrEmpty(config.LastCheckedAuthor) &&
+            config.LastRevisionAt.HasValue)
         {
-            return new VcsCheckResult(revision, $"Commit: {shortHash}", config.LastCheckedCommitMessage, config.LastCheckedAuthor);
+            return new VcsCheckResult(revision, $"Commit: {shortHash}", config.LastCheckedCommitMessage, config.LastCheckedAuthor, RevisionDate: config.LastRevisionAt);
         }
 
         string? commitMessage = null;
         string? author = null;
         string? authorEmail = null;
+        DateTime? revisionDate = null;
 
         try
         {
@@ -282,6 +287,7 @@ public class VcsService
                     commitMessage = commit.Message.TrimEnd();
                     author = commit.Author.Name;
                     authorEmail = commit.Author.Email;
+                    revisionDate = commit.Author.When.LocalDateTime;
                 }
             }
             finally
@@ -298,7 +304,7 @@ public class VcsService
             System.Diagnostics.Debug.WriteLine($"Failed to fetch Git commit metadata for {config.Url}: {ex.Message}");
         }
 
-        return new VcsCheckResult(revision, $"Commit: {shortHash}", commitMessage, author, authorEmail);
+        return new VcsCheckResult(revision, $"Commit: {shortHash}", commitMessage, author, authorEmail, revisionDate);
     }
 
     private static string GetGitCachePath(string repositoryId)
@@ -523,7 +529,54 @@ public class VcsService
                 config.Password ?? string.Empty);
         }
 
+        client.Authentication.SslServerTrustHandlers += ValidateSvnServerCertificateWithWindowsStore;
+
         return client;
+    }
+
+    private static void ValidateSvnServerCertificateWithWindowsStore(
+        object? sender,
+        SvnSslServerTrustEventArgs args)
+    {
+        // Only substitute Windows chain validation for Subversion's unknown-CA failure.
+        // Expiry, hostname mismatch, and other certificate errors remain rejected.
+        const SvnCertificateTrustFailures unknownAuthority =
+            SvnCertificateTrustFailures.UnknownCertificateAuthority;
+        if ((args.Failures & unknownAuthority) == 0 || (args.Failures & ~unknownAuthority) != 0)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Windows certificate validation did not handle SVN trust failures: {args.Failures}");
+            return;
+        }
+
+        try
+        {
+            string encodedCertificate = args.CertificateValue
+                .Replace("-----BEGIN CERTIFICATE-----", string.Empty, StringComparison.Ordinal)
+                .Replace("-----END CERTIFICATE-----", string.Empty, StringComparison.Ordinal);
+            byte[] certificateBytes = Convert.FromBase64String(
+                new string(encodedCertificate.Where(c => !char.IsWhiteSpace(c)).ToArray()));
+
+            using X509Certificate2 certificate = X509CertificateLoader.LoadCertificate(certificateBytes);
+            using var chain = new X509Chain();
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+            chain.ChainPolicy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1")); // TLS server authentication
+
+            if (chain.Build(certificate))
+            {
+                args.AcceptedFailures = unknownAuthority;
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    "Windows certificate chain validation failed: " +
+                    string.Join(", ", chain.ChainStatus.Select(status => status.Status.ToString())));
+            }
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Windows certificate chain validation failed: {ex.Message}");
+        }
     }
 
     private static VcsCheckResult GetSvnLatestRevision(RepositoryConfig config)
@@ -545,12 +598,14 @@ public class VcsService
             : $"r{latestRev}";
 
         if (string.Equals(config.LastCheckedRevision, revString, StringComparison.Ordinal) &&
-            !string.IsNullOrEmpty(config.LastCheckedCommitMessage))
+            !string.IsNullOrEmpty(config.LastCheckedCommitMessage) &&
+            config.LastRevisionAt.HasValue)
         {
-            return new VcsCheckResult(revString, detail, config.LastCheckedCommitMessage, author);
+            return new VcsCheckResult(revString, detail, config.LastCheckedCommitMessage, author, RevisionDate: config.LastRevisionAt);
         }
 
         string? commitMessage = null;
+        DateTime? revisionDate = null;
         try
         {
             var args = new SvnLogArgs { Limit = 1 };
@@ -567,6 +622,7 @@ public class VcsService
             if (logItems.Count > 0)
             {
                 commitMessage = (logItems[0].LogMessage ?? string.Empty).TrimEnd();
+                revisionDate = logItems[0].Time.ToLocalTime();
                 if (string.IsNullOrWhiteSpace(author))
                 {
                     author = logItems[0].Author;
@@ -578,7 +634,7 @@ public class VcsService
             System.Diagnostics.Debug.WriteLine($"Failed to fetch SVN commit message for {config.Url}: {ex.Message}");
         }
 
-        return new VcsCheckResult(revString, detail, commitMessage, author);
+        return new VcsCheckResult(revString, detail, commitMessage, author, RevisionDate: revisionDate);
     }
 
     private static List<VcsLogEntry> GetSvnCommitLogs(RepositoryConfig config, int maxCount)

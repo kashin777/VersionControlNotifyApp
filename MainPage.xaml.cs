@@ -46,11 +46,11 @@ public sealed class RepositoryItemViewModel
                 ? config.LastCheckedRevision[..10]
                 : config.LastCheckedRevision);
 
-        string checkedAt = config.LastCheckedAt.HasValue
-            ? config.LastCheckedAt.Value.ToString("yyyy/MM/dd HH:mm:ss")
-            : loc.GetString("RepoList_Status_NeverChecked");
+        string revisionDate = config.LastRevisionAt.HasValue
+            ? config.LastRevisionAt.Value.ToString("yyyy/MM/dd HH:mm:ss")
+            : loc.GetString("RepoList_Status_RevisionDateUnavailable");
 
-        StatusSummary = loc.GetString("RepoList_Status_Summary", rev, checkedAt);
+        StatusSummary = loc.GetString("RepoList_Status_Summary", rev, revisionDate);
         CommitAuthor = string.IsNullOrWhiteSpace(config.LastCheckedAuthor)
             ? string.Empty
             : loc.GetString("RepoList_Status_CommitAuthor", config.LastCheckedAuthor.Trim());
@@ -178,12 +178,16 @@ public sealed partial class MainPage : Page
         CommonSettingsExpander.Header = loc.GetString("MainPage_PauseMonitoring");
         CheckIntervalCard.Header = loc.GetString("MainPage_CheckInterval");
         CheckIntervalCard.Description = loc.GetString("MainPage_CheckInterval_Description");
+        HistoryLogCountCard.Header = loc.GetString("MainPage_HistoryLogCount");
+        HistoryLogCountCard.Description = loc.GetString("MainPage_HistoryLogCount_Description");
         ExcludeSettingsCard.Header = loc.GetString("MainPage_ExcludeSettings_Title");
         ExcludeSettingsCard.Description = loc.GetString("MainPage_ExcludeSettings_Description");
         KeepNotificationsCard.Header = loc.GetString("MainPage_KeepNotifications");
         KeepNotificationsCard.Description = loc.GetString("MainPage_KeepNotifications_Tooltip");
         LanguageSettingsCard.Header = loc.GetString("Settings_Language");
         LanguageSettingsCard.Description = loc.GetString("Settings_Language_Description");
+        AppVersionCard.Header = loc.GetString("MainPage_AppVersion");
+        AppVersionTextBlock.Text = typeof(MainPage).Assembly.GetName().Version?.ToString() ?? "";
         EmptyStateTitleTextBlock.Text = loc.GetString("MainPage_EmptyState_Title");
         EmptyStateDescriptionTextBlock.Text = loc.GetString("MainPage_EmptyState_Description");
         FooterNoteTextBlock.Text = loc.GetString("MainPage_Footer_Note");
@@ -205,6 +209,7 @@ public sealed partial class MainPage : Page
     {
         _isInitializing = true;
         IntervalNumberBox.Value = Math.Max(1, App.Current.ConfigService.Settings.CheckIntervalMinutes);
+        HistoryLogCountNumberBox.Value = Math.Clamp(App.Current.ConfigService.Settings.HistoryLogDisplayCount, 1, 1000);
         KeepNotificationsSwitch.IsOn = App.Current.ConfigService.Settings.KeepNotificationsInActionCenter;
         MonitoringSwitch.IsOn = !App.Current.ConfigService.Settings.IsMonitoringPaused;
         _isInitializing = false;
@@ -286,6 +291,21 @@ public sealed partial class MainPage : Page
         if (App.Current.ConfigService.Settings.CheckIntervalMinutes != minutes)
         {
             App.Current.ConfigService.Settings.CheckIntervalMinutes = minutes;
+            App.Current.ConfigService.SaveSettings();
+        }
+    }
+
+    private void HistoryLogCountNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_isInitializing || double.IsNaN(args.NewValue))
+        {
+            return;
+        }
+
+        int count = Math.Clamp((int)args.NewValue, 1, 1000);
+        if (App.Current.ConfigService.Settings.HistoryLogDisplayCount != count)
+        {
+            App.Current.ConfigService.Settings.HistoryLogDisplayCount = count;
             App.Current.ConfigService.SaveSettings();
         }
     }
@@ -701,6 +721,7 @@ public sealed partial class MainPage : Page
             target.LastCheckedCommitMessage = string.Empty;
             target.LastCheckedAuthor = string.Empty;
             target.LastCheckedAt = null;
+            target.LastRevisionAt = null;
             target.LastError = null;
         }
 

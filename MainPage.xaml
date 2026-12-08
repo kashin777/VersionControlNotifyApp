@@ -82,6 +82,19 @@
                 </toolkit:SettingsCard>
 
                 <toolkit:SettingsCard
+                    x:Name="HistoryLogCountCard"
+                    Header="履歴の表示件数"
+                    Description="コミット / リビジョン履歴画面に表示する件数です">
+                    <NumberBox
+                        x:Name="HistoryLogCountNumberBox"
+                        Width="160"
+                        Minimum="1"
+                        Maximum="1000"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="HistoryLogCountNumberBox_ValueChanged" />
+                </toolkit:SettingsCard>
+
+                <toolkit:SettingsCard
                     x:Name="ExcludeSettingsCard"
                     Header="通知の除外条件"
                     Description="作者やコミットメッセージで通知を絞り込みます">
@@ -116,6 +129,12 @@
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
+                </toolkit:SettingsCard>
+
+                <toolkit:SettingsCard
+                    x:Name="AppVersionCard"
+                    Header="アプリのバージョン">
+                    <TextBlock x:Name="AppVersionTextBlock" VerticalAlignment="Center" />
                 </toolkit:SettingsCard>
             </toolkit:SettingsExpander.Items>
         </toolkit:SettingsExpander>

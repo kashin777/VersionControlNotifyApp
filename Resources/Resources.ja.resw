@@ -27,6 +27,12 @@
   <data name="MainPage_CheckInterval_Description" xml:space="preserve">
     <value>有効なリポジトリを指定した間隔（分）で確認します。</value>
   </data>
+  <data name="MainPage_HistoryLogCount" xml:space="preserve">
+    <value>履歴の表示件数</value>
+  </data>
+  <data name="MainPage_HistoryLogCount_Description" xml:space="preserve">
+    <value>コミット / リビジョン履歴画面に表示する件数です。</value>
+  </data>
   <data name="MainPage_Status_Checking" xml:space="preserve">
     <value>リモートリポジトリを確認しています...</value>
   </data>
@@ -169,11 +175,17 @@
   <data name="RepoList_Status_NeverChecked" xml:space="preserve">
     <value>未チェック</value>
   </data>
+  <data name="RepoList_Status_RevisionDateUnavailable" xml:space="preserve">
+    <value>日時未取得</value>
+  </data>
   <data name="RepoList_Status_NotFetched" xml:space="preserve">
     <value>未取得</value>
   </data>
   <data name="RepoList_Status_Summary" xml:space="preserve">
-    <value>最新リビジョン: {0}  |  最終確認: {1}</value>
+    <value>最新リビジョン: {0}  |  更新日時: {1}</value>
+  </data>
+  <data name="MainPage_AppVersion" xml:space="preserve">
+    <value>アプリのバージョン</value>
   </data>
   <data name="RepoList_Status_CommitMessage" xml:space="preserve">
     <value>コミットメッセージ: {0}</value>

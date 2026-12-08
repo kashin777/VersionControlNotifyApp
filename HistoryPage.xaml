@@ -86,20 +86,6 @@
                     SelectionChanged="RepositoryFilterComboBox_SelectionChanged"
                     PlaceholderText="リポジトリを選択" />
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock x:Name="FilterMaxEntriesLabel"
-                        Text="表示件数:"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <NumberBox
-                        x:Name="MaxEntriesNumberBox"
-                        Width="120"
-                        Minimum="1"
-                        Maximum="100"
-                        Value="20"
-                        SpinButtonPlacementMode="Inline"
-                        ValueChanged="MaxEntriesNumberBox_ValueChanged" />
-                </StackPanel>
             </Grid>
         </Border>
 

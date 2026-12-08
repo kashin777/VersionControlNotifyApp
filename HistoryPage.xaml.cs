@@ -57,7 +57,6 @@ public sealed partial class HistoryPage : Page
     private readonly ObservableCollection<HistoryItemViewModel> _items = new();
     private readonly ObservableCollection<RepositoryFilterItem> _filterItems = new();
     private string? _selectedRepositoryId;
-    private int _maxEntries = 20;
     private bool _isInitializing = true;
     private CancellationTokenSource? _loadCts;
 
@@ -101,7 +100,6 @@ public sealed partial class HistoryPage : Page
     {
         _isInitializing = true;
         BackButton.IsEnabled = Frame?.CanGoBack ?? false;
-        MaxEntriesNumberBox.Value = _maxEntries;
         LoadRepositoryFilter();
         _isInitializing = false;
 
@@ -156,7 +154,6 @@ public sealed partial class HistoryPage : Page
         
         // Filter Bar
         FilterRepositoryLabel.Text = loc.GetString("HistoryPage_Filter_Repository");
-        FilterMaxEntriesLabel.Text = loc.GetString("HistoryPage_Filter_MaxEntries");
         RepositoryFilterComboBox.PlaceholderText = loc.GetString("HistoryPage_Filter_Placeholder");
         
         ErrorInfoBar.Title = loc.GetString("HistoryPage_Error_Title");
@@ -216,6 +213,7 @@ public sealed partial class HistoryPage : Page
             }
 
             var allLogs = new List<VcsLogEntry>();
+            int maxEntries = Math.Clamp(App.Current.ConfigService.Settings.HistoryLogDisplayCount, 1, 1000);
             var errors = new List<string>();
 
             foreach (var repo in targetRepos)
@@ -223,7 +221,7 @@ public sealed partial class HistoryPage : Page
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    var logs = await App.Current.VcsService.GetCommitLogsAsync(repo, _maxEntries, token);
+                    var logs = await App.Current.VcsService.GetCommitLogsAsync(repo, maxEntries, token);
                     allLogs.AddRange(logs);
                 }
                 catch (OperationCanceledException)
@@ -241,7 +239,7 @@ public sealed partial class HistoryPage : Page
 
             foreach (var entry in allLogs
                 .OrderByDescending(x => x.Date)
-                .Take(_maxEntries))
+                .Take(maxEntries))
             {
                 _items.Add(new HistoryItemViewModel(entry));
             }
@@ -318,17 +316,6 @@ public sealed partial class HistoryPage : Page
             _selectedRepositoryId = selected.RepositoryId;
             await LoadLogsAsync();
         }
-    }
-
-    private async void MaxEntriesNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-    {
-        if (_isInitializing || double.IsNaN(args.NewValue))
-        {
-            return;
-        }
-
-        _maxEntries = Math.Clamp((int)args.NewValue, 1, 100);
-        await LoadLogsAsync();
     }
 
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
